@@ -219,11 +219,17 @@ impl App {
     }
 
     /// A right click at (`column`, `row`) while the popup is open: on an item in it, chooses it and opens its
-    /// detail box (like `v`); anywhere else (outside the popup too) it does nothing
+    /// detail box (like `v`); on a side menu calendar it does what it does without the popup (only that
+    /// calendar, the keyboard moving to the side menu); anywhere else (the items under the popup too) it
+    /// does nothing
     pub(super) fn right_click_day(&mut self, column: u16, row: u16) {
         if let Some(index) = ui::day_item_at(self, column, row) {
             self.day_index = index;
             self.open_detail();
+        } else if !ui::day_area(self).contains(Position::new(column, row))
+            && let Some(ui::Click::Group(index)) = ui::click_at(self, column, row)
+        {
+            self.right_click_group(index);
         }
     }
 

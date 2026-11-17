@@ -407,3 +407,20 @@ fn scrolling_after_the_screen_grew_starts_from_what_is_shown() {
     assert_eq!(app.detail().map(|(detail, _)| detail.scroll), Some(2));
     clean_up(&path);
 }
+
+#[test]
+fn in_the_day_popup_a_right_click_on_a_side_menu_calendar_still_shows_only_it() {
+    // 140 wide: the side menu is on screen, left of the month grid and the popup
+    let (mut app, path) = app_with_task_file("detail-right-click-calendar", TEXT);
+    app.screen = Rect::new(0, 0, 140, 40);
+    (app.view, app.focus) = (View::Month, Focus::Calendar);
+    press(&mut app, KeyCode::Enter);
+    draw(&mut app);
+    let calendar = spot(&app, |column, row| {
+        matches!(ui::click_at(&app, column, row), Some(ui::Click::Group(_)))
+    });
+    // As without the popup: the keyboard moves to that calendar in the side menu (which closes the popup)
+    right_click(&mut app, calendar);
+    assert_eq!((app.focus, shown(&app)), (Focus::Side, None));
+    clean_up(&path);
+}

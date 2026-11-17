@@ -1425,7 +1425,7 @@ impl App {
                 self.drag_day(mouse.column, mouse.row);
             }
             MouseEventKind::Up(MouseButton::Left) if self.focus == Focus::Day => self.release_day(),
-            // A right click in the popup: an item's detail box; outside it, nothing (the popup stays open)
+            // A right click in the popup: an item's detail box; outside it, only a side menu calendar takes it
             MouseEventKind::Down(MouseButton::Right) if self.focus == Focus::Day => {
                 self.right_click_day(mouse.column, mouse.row);
             }
