@@ -1,11 +1,13 @@
 # Task file format (spec v0.7)
-One plain-text file, **one item per line**, written with Markdown list syntax. An item with a checkbox is a **task** you check off; one without is an **event** (a meeting, a holiday, a release date) that is simply over once its day has passed. The file is meant to be hand-edited in any editor, diffed in git and searched with `grep`; roh-cal reads it and writes it back (see [Writing](#writing)).
+One plain-text file, **one item per line**, written with Markdown list syntax; the lines indented deeper right below an item (that are not items themselves) are its notes, its **body**. An item with a checkbox is a **task** you check off; one without is an **event** (a meeting, a holiday, a release date) that is simply over once its day has passed. The file is meant to be hand-edited in any editor, diffed in git and searched with `grep`; roh-cal reads it and writes it back (see [Writing](#writing)).
 
 ```markdown
 # Payments API
 - [ ] Estimate the v2.3 tickets @2026-10-12
 - [ ] Follow up with Sarah on the retry policy !! @2026-10-12 14:00
 - [ ] Build the refund API owner:Sam created:2026-10-01 09:12 !! @2026-10-14
+      Refunds go through the ledger service, not the payments table.
+      ref: mail "Refund flow v2" from Sarah
 - [x] Fix duplicate rows in the CSV export @2026-10-06
   - [x] Found the cause: the query was missing a DISTINCT
 - Code freeze @2026-10-19
@@ -36,8 +38,9 @@ A longer example: [`testdata/tasks.md`](../testdata/tasks.md).
 | 5 | An item indented deeper than the previous item | **Child** of that item (subtask) |
 | 6 | `!`, `!!` or `!!!` anywhere in an item, as a word of its own | **Priority**: low, medium, high; roh-cal colors the item by it (yellow, orange, red in the default theme) until it is done or over. Only the first counts, and it is removed from the displayed title; `!!!!` or a `!` stuck to a word (`Ship it!`) is plain text. Convention: put it before the date |
 | 7 | `key:value` anywhere in an item, as a word of its own | A **field**, e.g. `owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`. Any key counts (see [Fields](#fields)); an item can have several, and the same key more than once. Fields are not part of the displayed title. Convention: put them after the title, before the priority and the date |
+| 8 | Lines right below an item, indented deeper than it, not starting with `- ` | The item's **body**: notes, links, anything (see [Body](#body)). Its `key:value` words are plain text. Convention: line it up with the title's first letter (6 spaces deeper than a task's `-`, 2 deeper than an event's) |
 
-Everything else (blank lines, prose, code blocks, other Markdown) is ignored when reading and kept byte-for-byte when writing. So is front matter: when the first line is `---`, everything up to the next `---` (an Obsidian note's properties, e.g. a `tags:` list) is skipped.
+Lines indented under an item are its body (rule 8), also kept byte-for-byte when writing. Everything else (blank lines, prose, code blocks, other Markdown) is ignored when reading and kept byte-for-byte when writing. So is front matter: when the first line is `---`, everything up to the next `---` (an Obsidian note's properties, e.g. a `tags:` list) is skipped.
 
 ## Details
 | Topic | Rule |
@@ -47,7 +50,7 @@ Everything else (blank lines, prose, code blocks, other Markdown) is ignored whe
 | Not a date | `@` followed by anything that is not `YYYY-MM-DD` stays plain text (e.g. `@Kevin`). A date-shaped but invalid token (`@2026-13-01`) also stays text, and the parser reports a warning: roh-cal says how many there are when it opens, and the tasks page (`3`) marks those lines in red and says what is wrong. So does a range whose end is before its start (`@2026-10-25..2026-10-20`); a range from a day to the same day is just that day |
 | Items without a date | Unscheduled; not shown on the calendar, but listed on the tasks page (`3`) |
 | Children | Shown on the calendar only if they have their own date; otherwise they belong to the parent |
-| Indentation | Any amount of spaces or tabs; deeper than the parent = child |
+| Indentation | Any amount of spaces or tabs (a tab counts as 4 spaces); deeper than the parent = child (a `- ` line) or body (any other line) |
 | Encoding | UTF-8; LF or CRLF, preserved on write |
 | Block id | An Obsidian block id at the very end of an item (`^refund-01`: `^` + letters, digits, `-`) is not part of the title; it stays in the file so links to the line keep working |
 | Fields | See [Fields](#fields). In a heading, only `type:holiday` (rule 4b) and `archived:YYYY-MM-DD` (rule 4c) mean something; other `key:value` words there are part of the name |
@@ -74,6 +77,21 @@ As a regular expression: `^[a-z][a-z0-9_-]+:[^:/].*$`. A value shaped like `YYYY
 | `note: call Sam` | the whole line | none (nothing right after the colon) |
 
 A word in the title that happens to look like a field (a lowercase `re:invoice`, `mailto:a@b.c`) is read as one; write it another way (`Re:invoice`) to keep it in the title.
+
+## Body
+After an item (indented by I), line by line:
+
+| The line | Is |
+| :- | :- |
+| Blank | Part of the body only when another body line follows (an empty line in it); otherwise nothing |
+| Indented deeper than I, not starting with `- `, not a heading | Body |
+| Starting with `- `, indented deeper than I | A subtask (rule 5); the body lines after it are the subtask's |
+| Indented no deeper than I, not an item | Plain text, and the end of the body: deeper lines after it are not body either |
+| A heading | The end of the body |
+
+- Each body line is kept without the first body line's indent, so lines indented further (a list inside the notes) keep their extra indent; a line that does not start with that indent loses all of its own
+- A code block (```` ``` ```` / `~~~`) indented deeper than I, fences included, is body; a `- ` line inside it is not an item, and a `#` line is never a heading when indented
+- Limits: a body line starting with `- ` is read as a subtask. With the body lined up with the title (6 spaces), do not leave a blank line in it: standard Markdown draws the part after the blank line as a code block (roh-cal reads it fine)
 
 ## Where it is stored
 Default `~/.local/share/roh-cal/tasks.md` (XDG data dir; `$XDG_DATA_HOME` respected). Point roh-cal at your own file — e.g. inside a notes vault or a git repo — with `--tasks <path>`.
@@ -118,3 +136,4 @@ Planned to revisit:
 - v0.5 (2026-10-19): in progress `[/]` (rule 1)
 - v0.6 (2026-10-26): archived groups, `archived:YYYY-MM-DD` in a heading (rule 4c)
 - v0.7 (2026-11-18): `key:value` fields in an item's line (rule 7), any lowercase key; until now only the keys the spec defined were read
+- v0.7 (same day): the lines indented under an item are its body (rule 8)

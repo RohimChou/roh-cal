@@ -243,6 +243,66 @@ fn fields_are_only_read_in_items() {
     assert!(parsed.items[0].fields.is_empty());
 }
 
+/// The body of each item, in file order (`·` in `text` stands for a space)
+fn bodies(text: &str) -> Vec<Vec<String>> {
+    parse(&text.replace('·', " "))
+        .items
+        .into_iter()
+        .map(|item| item.body)
+        .collect()
+}
+
+#[test]
+fn deeper_lines_under_an_item_are_its_body() {
+    // A: a blank line between two body lines is an empty line of the body; one after the last is not
+    let text = "- [ ] Fix export\n······first\n\n······second\n\n- [ ] Next\n";
+    assert_eq!(
+        bodies(text),
+        [vec!["first", "", "second"], Vec::<&str>::new()]
+    );
+    // B: a subtask's body is its own; a line no deeper than the subtask ends its body, and lines after it
+    // are nobody's body (not even the parent's)
+    let text = "- [ ] Fix export\n··first\n··- [ ] Child\n······child note\n··same indent as Child\n······deeper again\n";
+    assert_eq!(bodies(text), [vec!["first"], vec!["child note"]]);
+    // C: a line with no indent right under an item ends its body
+    let text = "- [ ] Fix export\nNotes at the start\n······not body\n";
+    assert_eq!(bodies(text), [Vec::<&str>::new()]);
+    // D: an indented `#` line is not a heading, and a code block (fences included) is body; a `- ` line
+    // inside it is not an item
+    let text = "- [ ] Fix export\n······first\n······# not a heading\n······```\n······- [ ] not an item\n······```\n- [ ] Next\n";
+    let fence = "```";
+    let d = [
+        vec![
+            "first",
+            "# not a heading",
+            fence,
+            "- [ ] not an item",
+            fence,
+        ],
+        vec![],
+    ];
+    assert_eq!(bodies(text), d);
+    assert_eq!(parse(&text.replace('·', " ")).headings.len(), 0);
+    // The same with CRLF line endings: no `\r` left at the end of a body line
+    assert_eq!(bodies(&text.replace('\n', "\r\n")), d);
+}
+
+#[test]
+fn a_body_keeps_its_own_indent_after_the_first_lines() {
+    // Each line loses the first body line's indent; deeper lines keep the rest, and a line that does not
+    // start with that indent (a tab here) loses all of its own
+    let text = "- Team demo @2026-10-16\n··Agenda:\n····1. Refunds\n\t2. Tabs\n";
+    assert_eq!(bodies(text), [vec!["Agenda:", "  1. Refunds", "2. Tabs"]]);
+    // A `- ` line under an item is a subtask, not body (a known limit of the format)
+    let parsed = parse("- [ ] Plan\n    Steps:\n    - Ask Sam\n");
+    assert_eq!(parsed.items.len(), 2);
+    assert_eq!(parsed.items[0].body, ["Steps:"]);
+    // A heading ends the body; the body is not part of the title
+    let parsed = parse("- [ ] Fix export\n  first\n# Home\n  second\n");
+    assert_eq!(parsed.items[0].body, ["first"]);
+    assert_eq!(parsed.items[0].title, "Fix export");
+}
+
 #[test]
 fn rule3_invalid_dates_stay_text_with_warning() {
     let parsed = parse("- [ ] Pay property tax @2026-13-01\n- [ ] Pay rent @2026-02-30");

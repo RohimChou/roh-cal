@@ -76,6 +76,10 @@ pub struct Item {
     pub line_text: String,
     /// The `key:value` words in its line, in the order written, e.g. `owner:Sam` (they are not part of the title)
     pub fields: Vec<Field>,
+    /// Its notes: the lines right below it that are indented deeper and are not items, each without the
+    /// first such line's indent (a blank line between two of them is an empty string), e.g.
+    /// `Refunds go through the ledger service.`
+    pub body: Vec<String>,
 }
 
 /// A `key:value` word in an item's line, e.g. `owner:Sam`, `created:2026-10-01 09:12`
@@ -234,6 +238,8 @@ pub fn parse(text: &str) -> Parsed {
     let mut in_code_block = false;
     // The line where the front matter at the top of the file ends (nothing inside counts)
     let front_matter = front_matter_end(text).unwrap_or(0);
+    // The item whose body the next lines may be; `None` once its body has ended
+    let mut body: Option<Body> = None;
 
     // lines() treats both \n and \r\n as line breaks
     for (index, raw) in text.lines().enumerate() {
@@ -243,12 +249,22 @@ pub fn parse(text: &str) -> Parsed {
             continue;
         }
 
-        // ``` or ~~~ starts / ends a code block
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            in_code_block = !in_code_block;
+        // A blank line: part of the body only if another body line follows
+        if trimmed.is_empty() {
+            if let Some(body) = &mut body {
+                body.blanks += 1;
+            }
             continue;
         }
-        if in_code_block {
+
+        // ``` or ~~~ starts / ends a code block; the fences and what is inside are never items or headings,
+        // but they can be an item's body
+        let fence = trimmed.starts_with("```") || trimmed.starts_with("~~~");
+        if fence {
+            in_code_block = !in_code_block;
+        }
+        if fence || in_code_block {
+            add_to_body(&mut body, raw, &mut parsed.items);
             continue;
         }
 
@@ -266,10 +282,13 @@ pub fn parse(text: &str) -> Parsed {
             group = Some(heading);
             section += 1;
             ancestors.clear();
+            body = None;
             continue;
         }
 
+        // Not an item: the body of the item above, or plain text that is ignored
         let Some((kind, mark, rest)) = parse_item_start(trimmed) else {
+            add_to_body(&mut body, raw, &mut parsed.items);
             continue;
         };
 
@@ -283,6 +302,12 @@ pub fn parse(text: &str) -> Parsed {
 
         let (title, when, priority, fields) = parse_title(rest, line, &mut parsed.warnings);
         ancestors.push((indent, parsed.items.len()));
+        body = Some(Body {
+            item: parsed.items.len(),
+            indent,
+            blanks: 0,
+            prefix: None,
+        });
         parsed.items.push(Item {
             kind,
             done: mark == Mark::Done,
@@ -299,9 +324,49 @@ pub fn parse(text: &str) -> Parsed {
             line,
             line_text: raw.to_string(),
             fields,
+            body: Vec::new(),
         });
     }
     parsed
+}
+
+/// The item the lines being read may be the body of
+struct Body {
+    /// Its index in `items`
+    item: usize,
+    /// Its indent width: a body line is indented deeper
+    indent: usize,
+    /// Blank lines read since its last body line (they count only if another body line follows)
+    blanks: usize,
+    /// The leading whitespace of its first body line, taken off every body line that starts with it
+    prefix: Option<String>,
+}
+
+/// A line that is not an item or a heading: the body of the item above when indented deeper than it (blank
+/// lines before it join too), otherwise plain text that ends that item's body, so deeper lines after it are
+/// not body either
+///
+/// E.g. under `- [ ] Fix export`, `      first` → body `first`; `Notes` (no indent) ends it
+fn add_to_body(body: &mut Option<Body>, raw: &str, items: &mut [Item]) {
+    let Some(state) = body
+        .as_mut()
+        .filter(|state| indent_width(raw) > state.indent)
+    else {
+        *body = None;
+        return;
+    };
+    let prefix = state.prefix.get_or_insert_with(|| {
+        let text = raw.trim_start();
+        raw[..raw.len() - text.len()].to_string()
+    });
+    // A line not starting with the first one's indent loses all of its own
+    let text = raw
+        .strip_prefix(prefix.as_str())
+        .unwrap_or_else(|| raw.trim_start());
+    let lines = &mut items[state.item].body;
+    lines.extend(std::iter::repeat_n(String::new(), state.blanks));
+    lines.push(text.to_string());
+    state.blanks = 0;
 }
 
 /// `# Name` to `###### Name` (`#` at the line start, followed by a space); `None` if it is not a heading
