@@ -4,7 +4,7 @@
 use super::{App, Mode};
 use crate::tasks::Item;
 use crate::ui;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 
 /// The open detail box: which item (its line number in the task file and the line as read, so a reload
 /// can follow it or tell it is gone) and how many lines it is scrolled down
@@ -65,6 +65,21 @@ impl App {
                 self.mode = Mode::Normal;
             }
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'v') => self.mode = Mode::Normal,
+            _ => {}
+        }
+    }
+
+    /// Mouse while the detail box is open: the wheel scrolls it, a left click outside closes it; nothing else
+    /// does anything (the screen under it gets nothing either)
+    pub(super) fn handle_detail_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::ScrollDown => self.scroll_detail(1),
+            MouseEventKind::ScrollUp => self.scroll_detail(-1),
+            MouseEventKind::Down(MouseButton::Left)
+                if !ui::detail_contains(self, mouse.column, mouse.row) =>
+            {
+                self.mode = Mode::Normal;
+            }
             _ => {}
         }
     }

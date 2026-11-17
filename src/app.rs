@@ -1344,8 +1344,8 @@ impl App {
             }
             // Editor box: the `#` list takes clicks and the wheel, a click outside = cancel (Esc)
             Mode::Editor(_) => self.handle_editor_mouse(mouse),
-            // Detail box: the mouse does nothing (the screen under it gets nothing either)
-            Mode::Detail(_) => {}
+            // Detail box: the wheel scrolls it, a click outside closes it
+            Mode::Detail(_) => self.handle_detail_mouse(mouse),
             // Rescheduling: the wheel moves the selected day as usual, clicking a date picks the new date,
             // other clicks are ignored
             Mode::Moving(_) => self.handle_moving_mouse(mouse),
@@ -1425,6 +1425,10 @@ impl App {
                 self.drag_day(mouse.column, mouse.row);
             }
             MouseEventKind::Up(MouseButton::Left) if self.focus == Focus::Day => self.release_day(),
+            // A right click in the popup: an item's detail box; outside it, nothing (the popup stays open)
+            MouseEventKind::Down(MouseButton::Right) if self.focus == Focus::Day => {
+                self.right_click_day(mouse.column, mouse.row);
+            }
             // Only a click on a date or an item selects; clicks on headers, lines, or blank cells are ignored
             MouseEventKind::Down(MouseButton::Left) => {
                 match ui::click_at(self, mouse.column, mouse.row) {
@@ -1457,13 +1461,27 @@ impl App {
                 }
             }
             // Right click on a tasks page item's `▸` / `▾`: its whole subtree; on a side menu calendar: like
-            // `Enter` on it; anywhere else it is ignored
+            // `Enter` on it; on an item (the agenda, a tasks page row, a month grid cell, a week box): chooses
+            // it and opens its detail box (like `v`); anywhere else it is ignored
             MouseEventKind::Down(MouseButton::Right) => {
                 match ui::click_at(self, mouse.column, mouse.row) {
                     Some(Click::TaskRow {
                         row,
                         on_marker: true,
                     }) => self.right_click_task(row),
+                    Some(Click::TaskRow {
+                        row,
+                        on_marker: false,
+                    }) => {
+                        if self.choose_task_row(row) {
+                            self.open_detail();
+                        }
+                    }
+                    Some(Click::Item(index)) => {
+                        self.choose(index);
+                        self.open_detail();
+                    }
+                    Some(Click::CellItem { day, index }) => self.right_click_cell_item(day, index),
                     Some(Click::Group(index)) => self.right_click_group(index),
                     _ => {}
                 }

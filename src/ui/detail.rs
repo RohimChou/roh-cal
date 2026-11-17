@@ -22,7 +22,7 @@ use crate::app::App;
 use crate::tasks::{Item, Priority};
 use ratatui::{
     Frame,
-    layout::{Constraint, Margin, Rect},
+    layout::{Constraint, Margin, Position, Rect},
     style::Style,
     text::{Line, Span},
     widgets::{Block, BorderType, Paragraph},
@@ -154,6 +154,15 @@ pub fn max_scroll(app: &App) -> u16 {
     u16::try_from(lines.len())
         .unwrap_or(u16::MAX)
         .saturating_sub(text_area(area).height)
+}
+
+/// Whether (`column`, `row`) is inside the open detail box on `app.screen` (its border included)
+pub fn contains(app: &App, column: u16, row: u16) -> bool {
+    app.detail().is_some_and(|(_, item)| {
+        layout(item, app, app.screen)
+            .0
+            .contains(Position::new(column, row))
+    })
 }
 
 /// Draws the detail box over everything else (its calendar on the top border, the keys on the bottom one;

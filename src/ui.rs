@@ -252,6 +252,11 @@ fn render_scrollbar(
     frame.render_stateful_widget(scrollbar, area.inner(Margin::new(0, 1)), &mut state);
 }
 
+/// Whether (`column`, `row`) is inside the open detail box: see `detail::contains`
+pub fn detail_contains(app: &App, column: u16, row: u16) -> bool {
+    detail::contains(app, column, row)
+}
+
 /// How far down the open detail box can scroll: see `detail::max_scroll`
 pub fn detail_max_scroll(app: &App) -> u16 {
     detail::max_scroll(app)

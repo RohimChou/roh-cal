@@ -218,6 +218,15 @@ impl App {
         }
     }
 
+    /// A right click at (`column`, `row`) while the popup is open: on an item in it, chooses it and opens its
+    /// detail box (like `v`); anywhere else (outside the popup too) it does nothing
+    pub(super) fn right_click_day(&mut self, column: u16, row: u16) {
+        if let Some(index) = ui::day_item_at(self, column, row) {
+            self.day_index = index;
+            self.open_detail();
+        }
+    }
+
     /// After a write, chooses the item on file line `line` in the popup. If it is no longer on the selected
     /// day (e.g. its date changed), the choice stays at the same position
     pub(super) fn choose_day_line(&mut self, line: usize) {

@@ -826,6 +826,19 @@ impl App {
         }
     }
 
+    /// Chooses row `row` of the tasks page when it is an item (the keyboard moves there); whether it was one
+    pub(super) fn choose_task_row(&mut self, row: usize) -> bool {
+        let Some(TaskRow::Item { index, .. }) = self.tasks_rows().get(row).cloned() else {
+            return false;
+        };
+        let Some(line) = self.items.get(index).map(|item| item.line) else {
+            return false;
+        };
+        self.tasks_line = Some(line);
+        self.focus = super::Focus::Tasks;
+        true
+    }
+
     /// After a write, the tasks page chooses the item on line `line`;
     /// if it is under a collapsed parent, expand every level above it, and open its calendar and the ones
     /// that calendar is inside

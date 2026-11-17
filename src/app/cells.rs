@@ -134,6 +134,14 @@ impl App {
         }
     }
 
+    /// A right click on item `index` of `day`'s cell / box: chooses it (the keyboard moves in) and opens its
+    /// detail box (like `v`)
+    pub(super) fn right_click_cell_item(&mut self, day: Date, index: usize) {
+        self.selected = day;
+        self.choose_cell(index);
+        self.open_detail();
+    }
+
     /// After a write, chooses the item on file line `line`: on the selected day if it is there, else on its
     /// own (first) day, which becomes the selected one (e.g. rescheduled); gone: the choice stays at the
     /// same position (see `keep_cell_choice`)
