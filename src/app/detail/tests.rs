@@ -71,6 +71,23 @@ fn v_opens_the_detail_box_wherever_an_item_is_chosen() {
         press(&mut app, KeyCode::Esc);
         assert_eq!(shown(&app), None, "{place}");
         assert_eq!(app.focus, focus, "{place}");
+        // `o` closes it and has the main loop open the editor on the item's line (line 2), e.g. `nvim +2`
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('o'));
+        assert_eq!(shown(&app), None, "{place}");
+        assert!(std::mem::take(&mut app.open_editor), "{place}");
+        let command =
+            crate::external_editor::command(None, Some("nvim".into()), &path, app.editor_line);
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            ["+2".to_string(), path.display().to_string()],
+            "{place}"
+        );
+        app.editor_line = None;
     }
     clean_up(&path);
 }

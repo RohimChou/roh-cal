@@ -44,7 +44,8 @@ impl App {
     }
 
     /// Keyboard in the detail box: `j` `k` (`↓` `↑`) scroll a line, `e` closes it and edits the item's
-    /// line, `Esc` `q` `v` `Enter` close it; other keys do nothing (the screen under it gets none)
+    /// line, `o` closes it and opens the task file in the user's editor on the item's line (to write its
+    /// body), `Esc` `q` `v` `Enter` close it; other keys do nothing (the screen under it gets none)
     pub(super) fn handle_detail_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Char('j') | KeyCode::Down => self.scroll_detail(1),
@@ -55,6 +56,13 @@ impl App {
                 if let Some(item) = item {
                     self.edit_item(item);
                 }
+            }
+            KeyCode::Char('o') => {
+                if let Mode::Detail(detail) = &self.mode {
+                    self.editor_line = Some(detail.line);
+                    self.open_editor = true;
+                }
+                self.mode = Mode::Normal;
             }
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q' | 'v') => self.mode = Mode::Normal,
             _ => {}

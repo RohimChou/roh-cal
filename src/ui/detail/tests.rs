@@ -66,7 +66,10 @@ fn the_box_shows_the_title_when_the_fields_and_the_body() {
     assert_eq!(border[11], format!("│{}│", " ".repeat(74)));
     assert_eq!(
         border[12],
-        format!("╰{} jk scroll | e edit | Esc close ╯", "─".repeat(42))
+        format!(
+            "╰{} jk scroll | e edit | o editor | Esc close ╯",
+            "─".repeat(31)
+        )
     );
     // Nothing of the screen under it shows in the ring around it
     assert_eq!(buffer[(1, 9)].symbol(), " ");
@@ -88,7 +91,10 @@ fn the_box_shows_the_title_when_the_fields_and_the_body() {
 fn an_item_with_nothing_more_says_so_and_has_no_calendar_on_the_border() {
     // No fields, no body: one gray line after a blank one, no blank lines for the missing parts; not in a
     // calendar: no name on the top border. 4 lines → 8 tall, y 6
-    for (lang, empty) in [(Lang::En, "No notes"), (Lang::ZhTw, "沒有內容")] {
+    for (lang, empty) in [
+        (Lang::En, "No notes (o opens the editor to write some)"),
+        (Lang::ZhTw, "沒有內容（按 o 開編輯器寫）"),
+    ] {
         let buffer = draw(lang, "- [ ] Pack @2026-10-17\n", 1, 0, (80, 20));
         let border = rows(&buffer, Rect::new(2, 6, 76, 8));
         assert_eq!(border[0], format!("╭{}╮", "─".repeat(74)), "{lang:?}");

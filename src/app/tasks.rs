@@ -279,8 +279,9 @@ impl App {
         self.row_line(rows.get(self.tasks_cursor(&rows)?)?)
     }
 
-    /// `o`: opens the task file in the user's editor on the chosen row's line, and comes back when the editor
-    /// quits; what was changed there shows up right away (the main loop reloads a file changed elsewhere).
+    /// `o`: opens the task file in the user's editor on `editor_line` (the tasks page's chosen row, the
+    /// detail box's item), and comes back when the editor quits; what was changed there shows up right away
+    /// (the main loop reloads a file changed elsewhere).
     /// Without a task file (tests) it does nothing; an editor that cannot be started is said on the bottom row
     pub(super) fn open_in_editor(&mut self, terminal: &mut DefaultTerminal) -> Result<()> {
         let Some(path) = self.tasks_path.clone() else {
@@ -295,7 +296,7 @@ impl App {
             std::env::var_os("VISUAL"),
             std::env::var_os("EDITOR"),
             &path,
-            self.tasks_chosen_line(),
+            self.editor_line.take(),
         );
         if !external_editor::open(terminal, &mut command)? {
             let program = command.get_program().to_string_lossy().into_owned();
@@ -334,7 +335,10 @@ impl App {
             KeyCode::Char('K') => self.move_task(false),
             KeyCode::Char('[') => self.jump_calendar(-1),
             KeyCode::Char(']') => self.jump_calendar(1),
-            KeyCode::Char('o') => self.open_editor = true,
+            KeyCode::Char('o') => {
+                self.open_editor = true;
+                self.editor_line = self.tasks_chosen_line();
+            }
             _ => self.handle_item_key(key.code),
         }
     }

@@ -475,9 +475,12 @@ pub struct App {
     pub tasks_top: usize,
     /// `true` = leave the main loop after this round
     should_quit: bool,
-    /// `true` = open the task file in the user's editor after this key (`o` on the tasks page); the main loop
-    /// does it, since only it has the terminal
+    /// `true` = open the task file in the user's editor after this key (`o` on the tasks page or in the
+    /// detail box); the main loop does it, since only it has the terminal
     open_editor: bool,
+    /// The line (from 1) that editor opens on: the tasks page's chosen row, the detail box's item; `None` =
+    /// the top of the file
+    editor_line: Option<usize>,
     /// Text to put on the clipboard after this event (letting go of a drag in the day popup or on the help
     /// page); the main loop does it (`App::copy_out`)
     to_copy: Option<String>,
@@ -538,6 +541,7 @@ impl App {
             tasks_top: 0,
             should_quit: false,
             open_editor: false,
+            editor_line: None,
             to_copy: None,
             toast: None,
         }
@@ -877,7 +881,7 @@ impl App {
             }
             // Let go of a drag in the day popup or on the help page: its text goes to the clipboard
             self.copy_out(clipboard::copy, Instant::now());
-            // `o` on the tasks page: the editor has the terminal until it quits
+            // `o` on the tasks page or in the detail box: the editor has the terminal until it quits
             if std::mem::take(&mut self.open_editor) {
                 self.open_in_editor(terminal)?;
             }

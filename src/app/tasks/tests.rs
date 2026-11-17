@@ -983,7 +983,7 @@ fn o_opens_the_editor_on_the_chosen_line() {
     press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Char('o'));
     assert!(app.open_editor);
-    assert_eq!(app.tasks_chosen_line(), Some(3));
+    assert_eq!(app.editor_line, Some(3));
     // An empty file: nothing to choose, so the editor starts at the top
     assert_eq!(tasks_app("").tasks_chosen_line(), None);
     // Only on the tasks page: on the calendar `o` does nothing
