@@ -341,8 +341,8 @@ struct Body {
 }
 
 /// A line that is not an item or a heading: the body of the item above when indented deeper than it (blank
-/// lines before it join too), otherwise plain text that ends that item's body, so deeper lines after it are
-/// not body either
+/// lines since its last body line join too), otherwise plain text that ends that item's body, so deeper
+/// lines after it are not body either
 ///
 /// E.g. under `- [ ] Fix export`, `      first` → body `first`; `Notes` (no indent) ends it
 fn add_to_body(body: &mut Option<Body>, raw: &str, items: &mut [Item]) {
@@ -362,7 +362,10 @@ fn add_to_body(body: &mut Option<Body>, raw: &str, items: &mut [Item]) {
         .strip_prefix(prefix.as_str())
         .unwrap_or_else(|| raw.trim_start());
     let lines = &mut items[state.item].body;
-    lines.extend(std::iter::repeat_n(String::new(), state.blanks));
+    // Blank lines count only between two body lines: the ones right under the item's own line do not
+    if !lines.is_empty() {
+        lines.extend(std::iter::repeat_n(String::new(), state.blanks));
+    }
     lines.push(text.to_string());
     state.blanks = 0;
 }

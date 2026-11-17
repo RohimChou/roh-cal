@@ -83,7 +83,7 @@ After an item (indented by I), line by line:
 
 | The line | Is |
 | :- | :- |
-| Blank | Part of the body only when another body line follows (an empty line in it); otherwise nothing |
+| Blank | Part of the body only between two body lines (an empty line in it); right under the item or after the last body line it is nothing |
 | Indented deeper than I, not starting with `- `, not a heading | Body |
 | Starting with `- `, indented deeper than I | A subtask (rule 5); the body lines after it are the subtask's |
 | Indented no deeper than I, not an item | Plain text, and the end of the body: deeper lines after it are not body either |

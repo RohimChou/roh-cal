@@ -288,6 +288,12 @@ fn deeper_lines_under_an_item_are_its_body() {
 }
 
 #[test]
+fn blank_lines_right_under_an_item_are_not_its_body() {
+    // The blank lines between an item and its first body line only set the body apart
+    let parsed = parse("- [ ] Fix export\n\n\n      first\n\n      second\n");
+    assert_eq!(parsed.items[0].body, ["first", "", "second"]);
+}
+#[test]
 fn a_body_keeps_its_own_indent_after_the_first_lines() {
     // Each line loses the first body line's indent; deeper lines keep the rest, and a line that does not
     // start with that indent (a tab here) loses all of its own
