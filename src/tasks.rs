@@ -74,6 +74,17 @@ pub struct Item {
     /// The line's original text (the whole line, with indent, without the newline),
     /// e.g. `  - [ ] Write integration tests @2026-10-13`
     pub line_text: String,
+    /// The `key:value` words in its line, in the order written, e.g. `owner:Sam` (they are not part of the title)
+    pub fields: Vec<Field>,
+}
+
+/// A `key:value` word in an item's line, e.g. `owner:Sam`, `created:2026-10-01 09:12`
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Field {
+    /// The part before the first `:`, e.g. `owner`
+    pub key: String,
+    /// The part after it, e.g. `Sam`; a date followed by a time keeps both, e.g. `2026-10-01 09:12`
+    pub value: String,
 }
 
 impl Item {
@@ -96,6 +107,16 @@ impl Item {
     pub fn covers(&self, day: Date) -> bool {
         self.date.is_some_and(|first| first <= day)
             && self.last_day().is_some_and(|last| day <= last)
+    }
+
+    /// Who it is for: the value of its first `owner:` field, e.g. `Sam` for `owner:Sam`
+    // Only the tests use it so far
+    #[cfg_attr(not(test), expect(dead_code))]
+    pub fn owner(&self) -> Option<&str> {
+        self.fields
+            .iter()
+            .find(|field| field.key == "owner")
+            .map(|field| field.value.as_str())
     }
 }
 
@@ -260,7 +281,7 @@ pub fn parse(text: &str) -> Parsed {
         let parent = ancestors.last().map(|&(_, position)| position);
         let depth = ancestors.len();
 
-        let (title, when, priority) = parse_title(rest, line, &mut parsed.warnings);
+        let (title, when, priority, fields) = parse_title(rest, line, &mut parsed.warnings);
         ancestors.push((indent, parsed.items.len()));
         parsed.items.push(Item {
             kind,
@@ -277,6 +298,7 @@ pub fn parse(text: &str) -> Parsed {
             parent,
             line,
             line_text: raw.to_string(),
+            fields,
         });
     }
     parsed
@@ -380,20 +402,22 @@ pub(crate) fn indent_width(line: &str) -> usize {
         .sum()
 }
 
-/// Take the first `@date` or `@date..date` (and the time right after it) and the first `!` / `!!` / `!!!`
-/// out of an item's text; what is left is the title
+/// Take the first `@date` or `@date..date` (and the time right after it), the first `!` / `!!` / `!!!` and
+/// every `key:value` field out of an item's text; what is left is the title
 ///
 /// E.g. `Implement the refund API @2026-10-14` → (`Implement the refund API`, 10/14, no time, no priority);
 /// `Business trip to NYC @2026-10-20..2026-10-25 09:00` → (`Business trip to NYC`, 10/20 to 10/25,
-/// 9 o'clock); `Fix the audit log !!! @2026-10-21` → (`Fix the audit log`, 10/21, high)
+/// 9 o'clock); `Fix the audit log !!! @2026-10-21` → (`Fix the audit log`, 10/21, high);
+/// `Fix export owner:Sam` → (`Fix export`, ..., `owner` = `Sam`)
 fn parse_title(
     text: &str,
     line: usize,
     warnings: &mut Vec<Warning>,
-) -> (String, When, Option<Priority>) {
+) -> (String, When, Option<Priority>, Vec<Field>) {
     let mut words = Vec::new();
     let mut when = When::default();
     let mut priority = None;
+    let mut fields = Vec::new();
     let mut tokens = text.split_whitespace().peekable();
 
     while let Some(token) = tokens.next() {
@@ -402,6 +426,22 @@ fn parse_title(
             && let Some(found) = Priority::from_word(token)
         {
             priority = Some(found);
+            continue;
+        }
+        // `key:value`: a field; a date value takes the time right after it too (`created:2026-10-01 09:12`)
+        if let Some((key, value)) = field(token) {
+            let mut value = value.to_string();
+            if looks_like_date(&value)
+                && let Some(&next) = tokens.peek()
+                && looks_like_time(next)
+            {
+                tokens.next();
+                value = format!("{value} {next}");
+            }
+            fields.push(Field {
+                key: key.to_string(),
+                value,
+            });
             continue;
         }
         // Already has a date (only the first counts), or not shaped like `@date` / `@date..date` → plain text
@@ -455,7 +495,23 @@ fn parse_title(
     if words.last().is_some_and(|word| is_block_id(word)) {
         words.pop();
     }
-    (words.join(" "), when, priority)
+    (words.join(" "), when, priority, fields)
+}
+
+/// The (key, value) of a `key:value` field word: the key is a lowercase letter, then at least one more
+/// lowercase letter, digit, `_` or `-`; the value comes right after the first `:` and does not start with
+/// `:` or `/`. Anything else is plain text
+///
+/// E.g. `owner:Sam` → (`owner`, `Sam`); `at:12:30` → (`at`, `12:30`); `https://example.com`, `std::fmt`,
+/// `Re:invoice`, `c:\temp`, `note:` → `None`
+pub(crate) fn field(word: &str) -> Option<(&str, &str)> {
+    let (key, value) = word.split_once(':')?;
+    let mut rest = key.chars();
+    let key_ok = rest.next().is_some_and(|c| c.is_ascii_lowercase())
+        && key.len() >= 2
+        && rest.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-');
+    let value_ok = value.chars().next().is_some_and(|c| c != ':' && c != '/');
+    (key_ok && value_ok).then_some((key, value))
 }
 
 /// Whether it is an Obsidian block id: `^` followed by ASCII letters, digits, `-`, e.g. `^csfds-01`

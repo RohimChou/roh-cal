@@ -128,11 +128,119 @@ fn rule3_at_mentions_and_other_text_stay_text() {
         (item.title.as_str(), item.date),
         ("Sync with @Kevin on frontend error codes", None)
     );
-    // A URL, key:value, #number are all just text
+    // A URL and #number are just text (`due:2026-10-15` is a field)
     let item = one("- [ ] See https://example.com due:2026-10-15 PR #482");
-    assert_eq!(item.title, "See https://example.com due:2026-10-15 PR #482");
+    assert_eq!(item.title, "See https://example.com PR #482");
     // The time counts only right after the date
     assert_eq!(one("- Meeting 14:00 @2026-10-12").time, None);
+}
+
+/// The title and the fields (key, value) an item's line reads as
+fn title_and_fields(line: &str) -> (String, Vec<(String, String)>) {
+    let item = one(&format!("- [ ] {line}"));
+    let fields = item
+        .fields
+        .iter()
+        .map(|field| (field.key.clone(), field.value.clone()))
+        .collect();
+    (item.title, fields)
+}
+
+/// `(key, value)` pairs written as strings, for comparing with `title_and_fields`
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|&(key, value)| (key.to_string(), value.to_string()))
+        .collect()
+}
+
+#[test]
+fn key_value_words_are_fields_not_title() {
+    let check = |line: &str, title: &str, fields: &[(&str, &str)]| {
+        assert_eq!(
+            title_and_fields(line),
+            (title.to_string(), pairs(fields)),
+            "{line}"
+        );
+    };
+    check("Fix export owner:Sam", "Fix export", &[("owner", "Sam")]);
+    // Anywhere in the line, in the order written
+    check(
+        "owner:Sam Fix export status:waiting",
+        "Fix export",
+        &[("owner", "Sam"), ("status", "waiting")],
+    );
+    // A date value takes the time right after it; the item's own date and time are read as usual
+    check(
+        "Ship created:2026-10-01 09:12 @2026-10-14",
+        "Ship",
+        &[("created", "2026-10-01 09:12")],
+    );
+    let item = one("- [ ] Ship created:2026-10-01 09:12 @2026-10-14");
+    assert_eq!((item.date, item.time), (Some(date(2026, 10, 14)), None));
+    check(
+        "Ship created:2026-10-01 @2026-10-14 09:00",
+        "Ship",
+        &[("created", "2026-10-01")],
+    );
+    let item = one("- [ ] Ship created:2026-10-01 @2026-10-14 09:00");
+    assert_eq!(
+        (item.date, item.time),
+        (Some(date(2026, 10, 14)), Some(time(9, 0, 0, 0)))
+    );
+    // A field's date and time are not checked: no warning
+    check(
+        "Ship created:2026-13-01 25:99",
+        "Ship",
+        &[("created", "2026-13-01 25:99")],
+    );
+    assert!(
+        parse("- [ ] Ship created:2026-13-01 25:99")
+            .warnings
+            .is_empty()
+    );
+    // The value can be anything after the first `:`
+    check("Call status:等回覆", "Call", &[("status", "等回覆")]);
+    check("Lunch at:12:30", "Lunch", &[("at", "12:30")]);
+    // The same key twice: both kept, `owner()` is the first
+    check(
+        "Fix x owner:Sam owner:Kim",
+        "Fix x",
+        &[("owner", "Sam"), ("owner", "Kim")],
+    );
+    assert_eq!(one("- [ ] Fix x owner:Sam owner:Kim").owner(), Some("Sam"));
+    // Not fields: the value starts with `/` or `:`, the key starts with a digit, has a capital, is one
+    // character or does not start with a letter; nothing after `:`; a full-width colon
+    check(
+        "See https://example.com PR #482",
+        "See https://example.com PR #482",
+        &[],
+    );
+    check("Use std::fmt here", "Use std::fmt here", &[]);
+    check("Meeting 14:00", "Meeting 14:00", &[]);
+    check("Re:invoice", "Re:invoice", &[]);
+    check(r"Open c:\temp", r"Open c:\temp", &[]);
+    check("note: call Sam", "note: call Sam", &[]);
+    check("秋賢缺項：追蹤回覆", "秋賢缺項：追蹤回覆", &[]);
+    check("@Kevin:ok", "@Kevin:ok", &[]);
+    // Only fields: the title is empty (the editor says it has no title)
+    check("owner:Sam", "", &[("owner", "Sam")]);
+    assert_eq!(
+        crate::edit::check("- [ ] owner:Sam"),
+        Err(crate::edit::Problem::EmptyTitle)
+    );
+    // A block id at the end is still not part of the title
+    check("Fix x owner:Sam ^pay-1", "Fix x", &[("owner", "Sam")]);
+    // No owner field: no owner
+    assert_eq!(one("- [ ] Fix x status:waiting").owner(), None);
+}
+
+#[test]
+fn fields_are_only_read_in_items() {
+    // In a heading, `type:holiday` and `archived:<date>` work as before and other `key:value` words stay in
+    // the name
+    let parsed = parse("# Work owner:Sam\n- [ ] Fix x");
+    assert_eq!(parsed.headings[0].heading.name, "Work owner:Sam");
+    assert!(parsed.items[0].fields.is_empty());
 }
 
 #[test]

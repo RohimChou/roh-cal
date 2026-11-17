@@ -241,6 +241,26 @@ def drop_priority(title):
     return " ".join(words)
 
 
+# A `key:value` field word in an item's line (spec 2.1): not part of the title
+FIELD = re.compile(r"[a-z][a-z0-9_-]+:[^:/].*")
+
+
+def drop_fields(words):
+    """The words without the `key:value` fields; a field whose value is `YYYY-MM-DD` takes a `HH:MM` word right
+    after it with it"""
+    out, i = [], 0
+    while i < len(words):
+        if FIELD.fullmatch(words[i]):
+            if (re.fullmatch(r"[a-z][a-z0-9_-]+:\d{4}-\d{2}-\d{2}", words[i]) and i + 1 < len(words)
+                    and re.fullmatch(r"\d\d:\d\d", words[i + 1])):
+                i += 1
+            i += 1
+            continue
+        out.append(words[i])
+        i += 1
+    return out
+
+
 MARKERS = {}  # line index → what the item's line starts with in the day popup and the week view (`read_items`)
 
 
@@ -257,7 +277,7 @@ def read_items(text, hidden):
         if m and not is_hidden(paths[i + 1], hidden):
             end = datetime.date.fromisoformat(m.group(3)) if m.group(3) else None
             in_progress = re.match(r"\s*- \[/\] ", line) is not None
-            title = (IN_PROGRESS if in_progress else "") + drop_priority(m.group(1))
+            title = (IN_PROGRESS if in_progress else "") + drop_priority(" ".join(drop_fields(m.group(1).split())))
             check = re.match(r"\s*- \[(.)\] ", line)
             MARKERS[i] = "∙ " if check is None else (BOX_ON if check.group(1) in "xX" else BOX_OFF)
             items.append((datetime.date.fromisoformat(m.group(2)), m.group(4), title, i, end, in_progress))
@@ -886,12 +906,19 @@ def read_tree(text):
         in_progress = task and box.group(1) == "/"
         if task:
             rest = rest[3:]
-        # Take out the first valid date (or range) and the time right after it; the rest is the title.
-        # A ^id at the end of the line does not count either
+        # Take out the first valid date (or range) and the time right after it, and the `key:value` fields; the
+        # rest is the title. A ^id at the end of the line does not count either
         words, date, end, time = rest.split(), None, None, None
         out, i = [], 0
         while i < len(words):
             w = words[i]
+            if FIELD.fullmatch(w):
+                # A field; a field's date takes the time right after it too
+                if (re.fullmatch(r"[a-z][a-z0-9_-]+:\d{4}-\d{2}-\d{2}", w) and i + 1 < len(words)
+                        and re.fullmatch(r"\d\d:\d\d", words[i + 1])):
+                    i += 1
+                i += 1
+                continue
             m = re.fullmatch(r"@(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?", w)
             if m and date is None:
                 try:

@@ -14,7 +14,7 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 | `src/main.rs` | 讀命令列參數（`--theme` 只收內建的名字；`--sample` 先寫一份新的範例檔再打開，不能跟 `--tasks` 一起用）、讀任務檔和設定檔、開 / 關 TUI 和滑鼠；第一次開才播開場動畫（`first_run`：記號檔不在才播，並馬上寫下去；寫不進去的話下次再播一次；沒有 HOME 就不播，沒地方記），`--sample` 每次都播（`plays_intro`；記號檔照樣寫，用 `--sample` 第一次開之後，一般開不會又播）；設定頁「全部還原」（`R` `y`）刪掉記號檔（`App::splash_marker`），下次開又播 | |
 | `src/sample.rs` | 內建的範例任務檔：`include_str!` 編譯時把 `src/sample.md` 放進程式，`cargo install` 裝的也有；故意寫得短，每一種寫法各一個（test 用的是另一個、大很多的 `testdata/tasks.md`）。`text(today)` 把每個 `YYYY-MM-DD` 整週整週地挪（`WEEK` = 範例當作「這週」的那個週一 → 今天這週的週一），星期幾不變；不存在的日期（`@2026-13-01`）照留。範例檔改寫時，「這週」要維持在 `WEEK` 那週 | |
 | `src/app.rs` | 程式的狀態 `App`、主迴圈、按鍵和滑鼠（double click = 同一天或同一件事 0.5 秒內點兩下，`App::is_double_click`；事項要 double click 才打勾，點一下不會誤打勾）；對選到的那件事的鍵（`Space` `x` `/` `r` `e` `a` `A` `d`）事項欄、跳窗、任務頁共用 `handle_item_key`，各自只寫自己特有的鍵；版型（`View`：`1` 版型 1、`2` 版型 2、`3` 任務頁、`4` 週檢視）；開著的跳窗、正在做的事（`Mode`，同時只有一種）；日曆清單的 `Enter`（右鍵點日曆一樣）「只看這個」先記下每個日曆的勾（`App::solo`，照路徑記），再按一次照路徑還原；跟 `Space` 一樣連裡面的日曆一起（`App::chosen_family`）；換版型（`App::set_view`）時記下離開的版型選到哪天、鍵盤在哪個框、跳窗選到第幾件（`App::left`）：版型 1、2 和週檢視共用選到的那天，但開著跳窗離開的版型回來時回到那天、跳窗照開（選到的那件、跳窗的捲動各版型自己記；鍵盤在 side menu 時不開跳窗，所以也不回那天）；選到的還是離開時那天也照原樣（事項欄選到同一件、捲動不動）；其他（第一次來、在別的版型選了別天）回主框、捲到選到的那天；`[` `]`、`t` 只捲現在這個版型（`App::scroll_to_month`），另一個版型的捲動留著 | |
-| `src/tasks.rs` | 任務檔 parser：純文字 → `Item`（框是 `Mark`：`[ ]` / `[/]` 進行中 / `[x]`，存成 `Item::done`、`Item::in_progress`），和每一個標題（`HeadingLine`：第幾行、原本的字；日曆改名、刪除用） | |
+| `src/tasks.rs` | 任務檔 parser：純文字 → `Item`（框是 `Mark`：`[ ]` / `[/]` 進行中 / `[x]`，存成 `Item::done`、`Item::in_progress`；那一行裡的 `key:value` 是欄位（`tasks::field` 判斷一個字算不算，`Item::fields` 照寫的順序、不算標題，`Item::owner` = 第一個 `owner`）），和每一個標題（`HeadingLine`：第幾行、原本的字；日曆改名、刪除用） | |
 | `src/test_utils.rs` | test 共用的小工具（只在跑 test 時編譯）：`press` 按一個鍵、`type_text` 在編輯框打字、`mouse` 送一個滑鼠動作、`mouse_event` 只做出滑鼠事件（交給 `App::handle_mouse`） | |
 | `src/paths.rs` | 任務檔、設定檔、`--sample` 範例檔（cache，每次重寫）、開場動畫播過的記號檔（state：`splash-seen`，空的檔）的預設位置（XDG）；說明頁上檔案路徑的寫法（`shown`：跟著 symlink 找到真的檔、相對路徑變絕對、家目錄寫成 `~`、有沒有這個檔） | |
 | `src/config.rs` | 設定檔 `config.toml` → `Settings`（`theme`、`cross_out_done`、`tab_bar`、`[calendar]`、`[month]` 的開關、`[calendar] first_day_of_week`（`FirstDayOfWeek`：只收 `sunday`、`monday`，預設 `sunday`；別的字跟型別錯一樣算錯誤）、`[calendar_list] width`、`[day_popup] by_calendar`、`[colors]`，`App::settings`）；沒寫的用預設值，名字打錯算錯誤；換 theme 走 `Settings::set_theme`。設定頁關掉時存回去（`save`：toml_edit，只寫在頁面上改過的那幾行，註解、在別處改的都留著；寫出來讀不進來就不寫） | |
@@ -169,6 +169,7 @@ App::run 的迴圈
 - `App::agenda()` 每次呼叫都重新排序：事很多（幾千件）時可能要先排好存起來
 - `App::tasks_rows()` 每按一個鍵、每畫一次都重算，找子任務是兩層迴圈：事很多時可以先算好每件的子任務
 - 任務頁選到的那件、展開的子任務是用行號記的：在別處改過、重新載入時也用 `edit::line_map` 跟著搬，但它假設只改了一段；別處一次改好幾段（或改到選到的那行、行數又變了）時對不到，會選回第一件
+- 欄位（`key:value`）任何小寫 key 都算：標題裡剛好有 `re:invoice`、`mailto:x@y.z` 這種小寫的 `字:字` 會被當成欄位、從標題消失（規格有寫，要留在標題就寫成大寫 `Re:invoice`）
 - `refresh_tasks` 每秒看一次修改時間（`std::fs::metadata`）：很便宜，但不是馬上；要即時可以換成 `notify` crate 監看檔案（多一個 crate、多一條 thread）
 - 開場動畫的小工具（`noise`、`gradient`、`cycle`、braille 的 `Dots`）都放在 `ui/splash.rs`（`mix` 分頁列也要用，已經搬到 `theme.rs`）：別的畫面要用（例：其他地方也要漸層色、braille 線）時，搬到 `ui.rs` 或自己一個 module
 - `tools/expected_screen.py` 有 4 種畫面（版型 1、3、任務頁、side menu）擠在一個檔：可以一個版型一個檔，共用的（字寬、讀任務檔）放一起

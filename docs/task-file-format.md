@@ -1,10 +1,11 @@
-# Task file format (spec v0.6)
+# Task file format (spec v0.7)
 One plain-text file, **one item per line**, written with Markdown list syntax. An item with a checkbox is a **task** you check off; one without is an **event** (a meeting, a holiday, a release date) that is simply over once its day has passed. The file is meant to be hand-edited in any editor, diffed in git and searched with `grep`; roh-cal reads it and writes it back (see [Writing](#writing)).
 
 ```markdown
 # Payments API
 - [ ] Estimate the v2.3 tickets @2026-10-12
 - [ ] Follow up with Sarah on the retry policy !! @2026-10-12 14:00
+- [ ] Build the refund API owner:Sam created:2026-10-01 09:12 !! @2026-10-14
 - [x] Fix duplicate rows in the CSV export @2026-10-06
   - [x] Found the cause: the query was missing a DISTINCT
 - Code freeze @2026-10-19
@@ -34,6 +35,7 @@ A longer example: [`testdata/tasks.md`](../testdata/tasks.md).
 | 4c | `archived:YYYY-MM-DD` anywhere in a heading | The group is **archived** since that day (a project that is over); so are the groups inside it. roh-cal lists archived groups in their own part at the bottom of the calendar list and starts them hidden; check one to see its items again. The token is not part of the group's name; without a valid date (`archived:yes`) it is plain text |
 | 5 | An item indented deeper than the previous item | **Child** of that item (subtask) |
 | 6 | `!`, `!!` or `!!!` anywhere in an item, as a word of its own | **Priority**: low, medium, high; roh-cal colors the item by it (yellow, orange, red in the default theme) until it is done or over. Only the first counts, and it is removed from the displayed title; `!!!!` or a `!` stuck to a word (`Ship it!`) is plain text. Convention: put it before the date |
+| 7 | `key:value` anywhere in an item, as a word of its own | A **field**, e.g. `owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`. Any key counts (see [Fields](#fields)); an item can have several, and the same key more than once. Fields are not part of the displayed title. Convention: put them after the title, before the priority and the date |
 
 Everything else (blank lines, prose, code blocks, other Markdown) is ignored when reading and kept byte-for-byte when writing. So is front matter: when the first line is `---`, everything up to the next `---` (an Obsidian note's properties, e.g. a `tags:` list) is skipped.
 
@@ -48,7 +50,30 @@ Everything else (blank lines, prose, code blocks, other Markdown) is ignored whe
 | Indentation | Any amount of spaces or tabs; deeper than the parent = child |
 | Encoding | UTF-8; LF or CRLF, preserved on write |
 | Block id | An Obsidian block id at the very end of an item (`^refund-01`: `^` + letters, digits, `-`) is not part of the title; it stays in the file so links to the line keep working |
-| Reserved syntax | `key:value` (lowercase key, no spaces) is reserved for future fields such as `due:2026-10-20`. Only keys defined by the spec are interpreted; so far that is `type:holiday` (rule 4b) and `archived:YYYY-MM-DD` (rule 4c) in a heading, so URLs like `https://...` are just text |
+| Fields | See [Fields](#fields). In a heading, only `type:holiday` (rule 4b) and `archived:YYYY-MM-DD` (rule 4c) mean something; other `key:value` words there are part of the name |
+
+## Fields
+An item's line is split into words at whitespace; a word is a field (rule 7) only when all of these hold:
+
+| Part | Rule |
+| :- | :- |
+| Key | Starts with a lowercase letter `a-z`, then only `a-z`, `0-9`, `_`, `-`; **at least 2 characters** |
+| Colon | A plain `:` right after the key (the first one in the word) |
+| Value | At least 1 character, and **not starting with `:` or `/`**; the rest can be anything (other scripts, another colon) |
+
+As a regular expression: `^[a-z][a-z0-9_-]+:[^:/].*$`. A value shaped like `YYYY-MM-DD` followed by a word shaped like `HH:MM` takes that time too, with one space between (`created:2026-10-01 09:12`). A field's date and time are not checked, and give no warning.
+
+| In the line | Title | Fields |
+| :- | :- | :- |
+| `Fix export owner:Sam` | `Fix export` | `owner` = `Sam` |
+| `Lunch at:12:30` | `Lunch` | `at` = `12:30` |
+| `Call status:等回覆` | `Call` | `status` = `等回覆` |
+| `See https://example.com` | the whole line | none (the value starts with `/`) |
+| `Use std::fmt here` | the whole line | none (the value starts with `:`) |
+| `Meeting 14:00`, `Re:invoice`, `Open c:\temp`, `@Kevin:ok` | the whole line | none (the key starts with a digit, has a capital, is one character, does not start with a letter) |
+| `note: call Sam` | the whole line | none (nothing right after the colon) |
+
+A word in the title that happens to look like a field (a lowercase `re:invoice`, `mailto:a@b.c`) is read as one; write it another way (`Re:invoice`) to keep it in the title.
 
 ## Where it is stored
 Default `~/.local/share/roh-cal/tasks.md` (XDG data dir; `$XDG_DATA_HOME` respected). Point roh-cal at your own file — e.g. inside a notes vault or a git repo — with `--tasks <path>`.
@@ -71,7 +96,7 @@ roh-cal writes the file when you check an item off, reschedule, edit, add or del
 Recurring items, due vs scheduled dates, inline `#tags`, time ranges within a day, reminders, multiple task files. Each can be added later as a `key:value` field or a new rule without breaking existing files.
 
 Planned to revisit:
-- **Completion dates** when checking a task off (e.g. `done:2026-10-11`), useful for showing what was finished on each day
+- **Completion dates** when checking a task off: you can write a `done:2026-10-11` field yourself (rule 7), but roh-cal does not write one yet
 
 ## Borrowed from
 | Idea | From |
@@ -92,3 +117,4 @@ Planned to revisit:
 - v0.4 (same day): priorities `!` / `!!` / `!!!` (rule 6)
 - v0.5 (2026-10-19): in progress `[/]` (rule 1)
 - v0.6 (2026-10-26): archived groups, `archived:YYYY-MM-DD` in a heading (rule 4c)
+- v0.7 (2026-11-18): `key:value` fields in an item's line (rule 7), any lowercase key; until now only the keys the spec defined were read
