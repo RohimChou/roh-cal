@@ -11,6 +11,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Clear, Paragraph},
 };
+use std::borrow::Cow;
 
 /// The widest the editor gets: a usual task line fits with room to spare; a longer one scrolls
 const MAX_WIDTH: u16 = 80;
@@ -238,7 +239,8 @@ fn body(editor: &Editor, app: &App, width: u16) -> Vec<Line<'static>> {
 }
 
 /// What the typed text reads as, one field per line with its label in front (only the fields it has), e.g.
-/// `標題  Pay rent`, `日期  2026/10/21（三） 10:00`, `優先度  高` (in its color), `日曆  Work > SFAP`; then what
+/// `標題  Pay rent`, `日期  2026/10/21（三） 10:00`, `優先度  高` (in its color), each `key:value` field under
+/// its key (`owner  Sam`), `日曆  Work > SFAP`; then what
 /// is wrong, in red on its own line. An item is read leniently (a wrong date stays in the title as text), so
 /// the fields show while it is being fixed; an empty title is left blank, an empty name is a gray hint, and
 /// neither is called wrong until `Enter` could not save it (`Editor::tried`). A calendar: its name,
@@ -250,13 +252,13 @@ fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
     let words = &texts.editor_words;
     let text = Style::new().fg(theme.text);
     let muted = Style::new().fg(theme.muted);
-    let mut fields: Vec<(&str, Span<'static>)> = Vec::new();
+    let mut fields: Vec<(Cow<'static, str>, Span<'static>)> = Vec::new();
     match &editor.target {
         Target::Edit { .. } | Target::Add(_) => {
             if let Some(item) = crate::tasks::parse(&editor.line()).items.into_iter().next() {
-                fields.push((words.title, Span::styled(item.title.clone(), text)));
+                fields.push((words.title.into(), Span::styled(item.title.clone(), text)));
                 if item.date.is_some() {
-                    fields.push((words.date, Span::styled(texts.when(&item), text)));
+                    fields.push((words.date.into(), Span::styled(texts.when(&item), text)));
                 }
                 if let Some(priority) = item.priority {
                     let level = match priority {
@@ -265,16 +267,23 @@ fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
                         Priority::Low => words.levels[2],
                     };
                     let color = Style::new().fg(theme.priority(priority));
-                    fields.push((words.priority, Span::styled(level, color)));
+                    fields.push((words.priority.into(), Span::styled(level, color)));
+                }
+                // Each `key:value` field, labeled by its key
+                for field in &item.fields {
+                    fields.push((
+                        field.key.clone().into(),
+                        Span::styled(field.value.clone(), text),
+                    ));
                 }
             }
             // Where it goes: the item a subtask goes under, or the calendar
             match (&editor.target, editor.calendar()) {
                 (Target::Add(Place::ChildOf(parent)), _) => {
-                    fields.push((words.under, Span::styled(parent.title.clone(), text)));
+                    fields.push((words.under.into(), Span::styled(parent.title.clone(), text)));
                 }
                 (_, Some(path)) => {
-                    fields.push((words.calendar, Span::styled(path.join(" > "), text)))
+                    fields.push((words.calendar.into(), Span::styled(path.join(" > "), text)))
                 }
                 _ => {}
             }
@@ -287,33 +296,39 @@ fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
                 .map(|line| line.heading)
                 .filter(|heading| !heading.name.is_empty());
             fields.push(match &heading {
-                Some(heading) => (words.name, Span::styled(heading.name.clone(), text)),
-                None => (words.name, Span::styled(words.name_placeholder, muted)),
+                Some(heading) => (words.name.into(), Span::styled(heading.name.clone(), text)),
+                None => (
+                    words.name.into(),
+                    Span::styled(words.name_placeholder, muted),
+                ),
             });
             if heading.as_ref().is_some_and(|heading| heading.holiday) {
-                fields.push((words.kind, Span::styled(words.holiday, text)));
+                fields.push((words.kind.into(), Span::styled(words.holiday, text)));
             }
             if let Some(day) = heading.as_ref().and_then(|heading| heading.archived) {
-                fields.push((words.archived, Span::styled(texts.date_title(day), text)));
+                fields.push((
+                    words.archived.into(),
+                    Span::styled(texts.date_title(day), text),
+                ));
             }
             let inside = match parent.is_empty() {
                 true => texts.top_level.to_string(),
                 false => parent.join(" > "),
             };
-            fields.push((words.inside, Span::styled(inside, text)));
+            fields.push((words.inside.into(), Span::styled(inside, text)));
         }
     }
     // Labels padded to the widest one (+ 2 cells), so the values line up
     let label_width = fields
         .iter()
-        .map(|(label, _)| Span::raw(*label).width())
+        .map(|(label, _)| Span::raw(label.as_ref()).width())
         .max()
         .unwrap_or(0)
         + 2;
     let mut lines: Vec<Line> = fields
         .into_iter()
         .map(|(label, value)| {
-            let padding = " ".repeat(label_width - Span::raw(label).width());
+            let padding = " ".repeat(label_width - Span::raw(label.as_ref()).width());
             Line::from(vec![
                 Span::raw(" "),
                 Span::styled(format!("{label}{padding}"), muted),

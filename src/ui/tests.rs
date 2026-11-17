@@ -5879,3 +5879,50 @@ fn the_agenda_and_the_tasks_page_draw_the_owner_and_the_body_mark_gray_and_not_c
     assert_eq!(buffer[(x, 5)].fg, theme.muted);
     assert!(!buffer[(x, 5)].modifier.contains(Modifier::BOLD));
 }
+
+#[test]
+fn the_editor_lists_each_field_under_its_key() {
+    use ratatui::crossterm::event::{KeyCode, KeyEvent};
+    // Editing an item with two fields: each gets a row after the priority and before the calendar, its key
+    // as the label (labels padded to the widest, `Priority` / `Calendar` + 2 cells), muted like the others
+    let mut app = App::new(
+        Lang::En,
+        date(2026, 10, 17),
+        crate::tasks::parse(
+            "# Work\n- [ ] Ship the refund API owner:Sam created:2026-10-01 09:12 !! @2026-10-16\n",
+        )
+        .items,
+    );
+    app.handle_key(KeyEvent::from(KeyCode::Tab));
+    app.handle_key(KeyEvent::from(KeyCode::Char('e')));
+    app.screen = Rect::new(0, 0, 80, 20);
+    let terminal = draw_app(&mut app, 80, 20);
+    let area = editor_area(&app);
+    let rows: Vec<String> = area_rows(terminal.backend().buffer(), area)
+        .iter()
+        .map(|row| row.trim_end_matches([' ', '│']).to_string())
+        .collect();
+    let first = rows
+        .iter()
+        .position(|row| row.contains("Title"))
+        .expect("title row");
+    assert_eq!(
+        rows[first..first + 6],
+        [
+            "│  Title     Ship the refund API",
+            "│  Date      Fri Oct 16, 2026",
+            "│  Priority  medium",
+            "│  owner     Sam",
+            "│  created   2026-10-01 09:12",
+            "│  Calendar  Work",
+        ]
+    );
+    // The key muted, the value in the text color
+    let theme = Theme::default();
+    let y = area.y + u16::try_from(first + 3).unwrap();
+    let buffer = terminal.backend().buffer();
+    assert_eq!(
+        (buffer[(5, y)].fg, buffer[(15, y)].fg),
+        (theme.muted, theme.text)
+    );
+}
