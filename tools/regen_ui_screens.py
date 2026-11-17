@@ -59,9 +59,9 @@ PLAN = {
     "week_view_items_scroll_in_their_box_while_chosen": [(["zh", "80", "21", "2026-10-16", "2026-10-12"], "month.md", {"LAYOUT": "4", "CHOSEN": "3", "CELL_TOP": "2"}), (["zh", "80", "21", "2026-10-16", "2026-10-12"], "month.md", {"LAYOUT": "4", "CHOSEN": "1", "CELL_TOP": "0"})],
     "month_view_items_can_be_chosen_in_their_cell": [(["zh", "80", "31", "2026-10-16"], "month.md", {"LAYOUT": "2", "CHOSEN": "2"}), (["zh", "80", "31", "2026-10-16"], "month.md", {"LAYOUT": "2", "CHOSEN": "0"})],
     "while_items_are_chosen_no_box_says_enter_shows_all": [(["en", "80", "17", "2026-10-12", "2026-10-12"], "month.md", {"LAYOUT": "4", "CHOSEN": "0", "CELL_TOP": "0"})],
-    "the_agenda_shows_an_items_owner_after_its_title": [(["en", "80", "18", "2026-10-14"], "fields.md", {})],
-    "the_week_view_shows_an_items_owner_after_its_title": [(["en", "80", "25", "2026-10-11"], "fields.md", {"LAYOUT": "4"})],
-    "the_tasks_page_shows_an_items_owner_after_its_title": [(["en", "70", "22", "2026-10-17"], "fields.md", {"LAYOUT": "3", "EXPANDED": "2"})],
+    "the_agenda_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "80", "18", "2026-10-14"], "fields.md", {})],
+    "the_week_view_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "80", "25", "2026-10-11"], "fields.md", {"LAYOUT": "4"})],
+    "the_tasks_page_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "70", "22", "2026-10-17"], "fields.md", {"LAYOUT": "3", "EXPANDED": "2"})],
     "the_week_view_slides_a_day_at_its_edges": [(["en", "80", "17", "2026-10-11", "2026-10-11"], "month.md", {"LAYOUT": "4"}), (["en", "80", "17", "2026-10-18", "2026-10-12"], "month.md", {"LAYOUT": "4"}), (["en", "80", "17", "2026-10-25", "2026-10-19"], "month.md", {"LAYOUT": "4"})],
 }
 

@@ -277,10 +277,38 @@ def fields_of(words):
     return out
 
 
-def after_title(words):
-    """What the lists put after an item's title (not the month grid): ` [owner]` for the first `owner` field"""
+def after_title(words, body):
+    """What the lists put after an item's title (not the month grid): ` [owner]` for the first `owner` field,
+    then ` »` when the item has a body"""
     owners = [value for key, value in fields_of(words) if key == "owner"]
-    return f" [{owners[0]}]" if owners else ""
+    return (f" [{owners[0]}]" if owners else "") + (" »" if body else "")
+
+
+def with_body(text):
+    """Line indexes (from 0) of the items with a body (spec 2.2): a non-blank line under an item, indented
+    deeper than it, that is not an item or a heading (fences and lines inside a code block are never items or
+    headings); a non-blank line no deeper ends the item's body, and a heading does too"""
+    out, owner, in_code = set(), None, False
+    for i, raw in enumerate(text.splitlines()):
+        stripped = raw.lstrip()
+        if not stripped:
+            continue
+        indent = sum(4 if c == "\t" else 1 for c in raw[: len(raw) - len(stripped)])
+        fence = stripped.startswith("```") or stripped.startswith("~~~")
+        if fence:
+            in_code = not in_code
+        if not (fence or in_code):
+            if re.match(r"#{1,6} ", raw):
+                owner = None
+                continue
+            if stripped.startswith("- "):
+                owner = (i, indent)
+                continue
+        if owner is not None and indent > owner[1]:
+            out.add(owner[0])
+        else:
+            owner = None
+    return out
 
 
 AFTER = {}  # line index → what follows the item's title in the agenda, the week view (`read_items`)
@@ -295,6 +323,7 @@ def read_items(text, hidden):
     What each line starts with in the day popup (a check box for a task, `∙ ` for an event) goes in `MARKERS`"""
     items = []
     paths, _ = calendar_paths(text)
+    body = with_body(text)
     for i, line in enumerate(text.splitlines()):
         m = re.match(r"\s*- (?:\[[ xX/]\] )?(.*?) @(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?(?: (\d{2}:\d{2}))?$", line)
         if m and not is_hidden(paths[i + 1], hidden):
@@ -303,7 +332,7 @@ def read_items(text, hidden):
             title = (IN_PROGRESS if in_progress else "") + drop_priority(" ".join(drop_fields(m.group(1).split())))
             check = re.match(r"\s*- \[(.)\] ", line)
             MARKERS[i] = "∙ " if check is None else (BOX_ON if check.group(1) in "xX" else BOX_OFF)
-            AFTER[i] = after_title(m.group(1).split())
+            AFTER[i] = after_title(m.group(1).split(), i in body)
             items.append((datetime.date.fromisoformat(m.group(2)), m.group(4), title, i, end, in_progress))
     # By date, time (items without a time first), then file order
     items.sort(key=lambda it: (it[0], it[1] is not None, it[1] or "", it[3]))
@@ -908,6 +937,7 @@ def read_tree(text):
     group, after)]
     (in file order), mistakes [(line number, "date" / "time" / "range", the word)])"""
     items, stack, group, in_code, mistakes = [], [], None, False, []
+    body = with_body(text)
     for n, raw in enumerate(text.splitlines(), start=1):
         stripped = raw.lstrip()
         if stripped.startswith("```") or stripped.startswith("~~~"):
@@ -977,7 +1007,7 @@ def read_tree(text):
         items.append(dict(line=n, text=raw.strip(), indent=indent, depth=len(stack), parent=parent, task=task,
                           done=done, in_progress=in_progress,
                           title=(IN_PROGRESS if in_progress else "") + " ".join(out), date=date, end=end, time=time,
-                          group=group, after=after_title(rest.split())))
+                          group=group, after=after_title(rest.split(), n - 1 in body)))
         stack.append((indent, len(items) - 1))
     return items, mistakes
 

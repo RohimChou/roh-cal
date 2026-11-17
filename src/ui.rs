@@ -187,15 +187,20 @@ fn title_span(item: &Item, color: Color, app: &App) -> Span<'static> {
 }
 
 /// What follows an item's title in the lists (the agenda, the day popup, the week view, the tasks page),
-/// in `muted` and never crossed out: ` [Sam]` for its owner (the first `owner:` field). Each list puts it
-/// at the end of its own line; the month grid's cells leave it out (too narrow)
+/// in `muted` and never crossed out: ` [Sam]` for its owner (the first `owner:` field), then ` »` when it
+/// has a body (notes under it, see `Item::body`). Each list puts it at the end of its own line; the month
+/// grid's cells leave it out (too narrow)
 fn after_title(item: &Item, app: &App) -> Vec<Span<'static>> {
     let style = Style::new().fg(app.theme.muted);
-    item.owner()
-        .map(|owner| Span::styled(format!(" [{owner}]"), style))
-        .into_iter()
-        .collect()
+    let owner = item
+        .owner()
+        .map(|owner| Span::styled(format!(" [{owner}]"), style));
+    let body = (!item.body.is_empty()).then(|| Span::styled(BODY_MARK, style));
+    owner.into_iter().chain(body).collect()
 }
+
+/// Put after the title of an item with a body (`»` is East Asian Width N: one cell everywhere)
+const BODY_MARK: &str = " »";
 
 /// If the cell left of a popup (`area`) holds a CJK character (2 cells wide), its
 /// second half covers the popup's left border (the terminal gets the character
