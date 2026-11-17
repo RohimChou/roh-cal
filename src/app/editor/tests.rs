@@ -343,6 +343,41 @@ fn e_opens_the_line_and_enter_saves_what_was_typed() {
 }
 
 #[test]
+fn e_holds_the_fields_and_saving_leaves_the_body() {
+    let text =
+        "- [ ] Build the refund API owner:Sam @2026-10-17\n      Refunds go through the ledger.\n";
+    let (mut app, path) = app_with_task_file("edit-fields", text);
+    // The editor holds the whole line, fields included (the day is left out as usual)
+    press(&mut app, KeyCode::Char('e'));
+    assert_eq!(
+        app.editor().expect("editor").input.value(),
+        "- [ ] Build the refund API owner:Sam"
+    );
+    // Change the owner: only the line changes, the body under it stays
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Backspace);
+    }
+    type_text(&mut app, "Kim");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "- [ ] Build the refund API owner:Kim @2026-10-17\n      Refunds go through the ledger.\n"
+    );
+    let chosen = app
+        .chosen()
+        .map(|entry| entry.item.clone())
+        .expect("chosen");
+    assert_eq!(
+        (chosen.owner(), chosen.body.as_slice()),
+        (
+            Some("Kim"),
+            ["Refunds go through the ledger.".to_string()].as_slice()
+        )
+    );
+    clean_up(&path);
+}
+
+#[test]
 fn a_in_the_agenda_adds_to_the_chosen_items_group() {
     let text =
         "# Work\n- [ ] Write the design doc @2026-10-16\n# Personal\n- Go hiking @2026-10-18\n";

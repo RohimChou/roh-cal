@@ -545,6 +545,23 @@ fn d_then_y_deletes_with_subtasks_and_u_brings_them_back() {
 }
 
 #[test]
+fn u_brings_back_a_deleted_items_fields_and_body() {
+    let text = "- [ ] Build the refund API owner:Sam @2026-10-17\n      Refunds go through the ledger.\n\n      ref: mail\n- [ ] Write tests @2026-10-17\n";
+    let (mut app, path) = app_with_task_file("undo-body", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    // d y: the item goes with its body
+    press(&mut app, KeyCode::Char('d'));
+    press(&mut app, KeyCode::Char('y'));
+    assert_eq!(read(), "- [ ] Write tests @2026-10-17\n");
+    // u: the line with its fields and the body (the blank line in it too) come back
+    press(&mut app, KeyCode::Char('u'));
+    assert_eq!(read(), text);
+    assert_eq!(app.items[0].owner(), Some("Sam"));
+    assert_eq!(app.items[0].body.len(), 3);
+    clean_up(&path);
+}
+
+#[test]
 fn dd_deletes_like_dy() {
     // An item: d, then d again (like vim's dd)
     let (mut app, path) = app_with_task_file("delete-dd", WITH_SUBTASK);

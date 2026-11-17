@@ -1024,3 +1024,143 @@ fn move_calendar_refuses_to_go_inside_itself_or_too_deep() {
         Err(Changed)
     );
 }
+
+/// An item with fields and a body, a subtask with its own, and two more items
+const NOTES: &str = "# Work
+- [ ] Build the refund API owner:Sam created:2026-10-14 09:12 !! @2026-10-14
+      Refunds go through the ledger service.
+
+      ref: mail \"Refund flow v2\"
+    - [ ] Design the schema owner:Kim
+          Two tables.
+- [ ] Write tests @2026-10-15
+# Home
+- Dentist @2026-10-16
+";
+
+/// `NOTES` with line `line` (from 1) replaced by `new`
+fn notes_with(line: usize, new: &str) -> String {
+    NOTES
+        .lines()
+        .enumerate()
+        .map(|(index, text)| if index + 1 == line { new } else { text })
+        .map(|text| format!("{text}\n"))
+        .collect()
+}
+
+#[test]
+fn checking_off_changes_only_the_box_not_the_fields_or_the_body() {
+    let line = "- [x] Build the refund API owner:Sam created:2026-10-14 09:12 !! @2026-10-14";
+    assert_eq!(toggle(NOTES, &item(NOTES, 0)), Ok(notes_with(2, line)));
+    let line = "- [/] Build the refund API owner:Sam created:2026-10-14 09:12 !! @2026-10-14";
+    assert_eq!(
+        toggle_progress(NOTES, &item(NOTES, 0)),
+        Ok(notes_with(2, line))
+    );
+}
+
+#[test]
+fn editing_changes_the_fields_in_the_line_and_leaves_the_body() {
+    let after = replace(
+        NOTES,
+        &item(NOTES, 0),
+        "- [ ] Build the refund API owner:Kim !! @2026-10-14",
+    )
+    .expect("replace");
+    assert_eq!(
+        after,
+        notes_with(2, "- [ ] Build the refund API owner:Kim !! @2026-10-14")
+    );
+    let edited = item(&after, 0);
+    assert_eq!(edited.owner(), Some("Kim"));
+    assert_eq!(edited.body.len(), 3);
+}
+
+#[test]
+fn rescheduling_and_the_editors_day_leave_a_fields_date_alone() {
+    // Only `@date` moves; `created:` on the same day stays
+    let line = "- [ ] Build the refund API owner:Sam created:2026-10-14 09:12 !! @2026-10-20";
+    assert_eq!(
+        reschedule(NOTES, &item(NOTES, 0), date(2026, 10, 20)),
+        Ok(notes_with(2, line))
+    );
+    // The editor leaves out only `@date` on its day, and saving puts it back where it was
+    let day = date(2026, 10, 14);
+    for (line, shown) in [
+        (
+            "- [ ] Ship created:2026-10-14 09:12 !! @2026-10-14",
+            "- [ ] Ship created:2026-10-14 09:12 !!",
+        ),
+        (
+            "- Call created:2026-10-14 @2026-10-14 09:00",
+            "- Call created:2026-10-14 @09:00",
+        ),
+    ] {
+        assert_eq!(hide_day(line, day), shown, "{line}");
+        assert_eq!(show_day(shown, day), line, "{shown}");
+    }
+}
+
+#[test]
+fn the_body_goes_with_its_item_when_deleted_moved_or_reindented() {
+    // Delete: the item, its body (the blank line in it too), its subtask and the subtask's body
+    assert_eq!(
+        delete(NOTES, &item(NOTES, 0)),
+        Ok((
+            "# Work\n- [ ] Write tests @2026-10-15\n# Home\n- Dentist @2026-10-16\n".into(),
+            2
+        ))
+    );
+    // Move down (J): the whole block with the bodies
+    let (after, _) = swap(NOTES, &item(NOTES, 0), &item(NOTES, 2)).expect("swap");
+    let block: String = NOTES
+        .lines()
+        .skip(1)
+        .take(6)
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert_eq!(
+        after,
+        format!("# Work\n- [ ] Write tests @2026-10-15\n{block}# Home\n- Dentist @2026-10-16\n")
+    );
+    // Outdent the subtask (H): its body keeps its 6 extra spaces
+    let after = reindent(NOTES, &item(NOTES, 1), &item(NOTES, 0), "").expect("reindent");
+    assert!(after.contains("\n- [ ] Design the schema owner:Kim\n      Two tables.\n"));
+    assert_eq!(item(&after, 1).body, ["Two tables."]);
+    // Indent (L): the body goes 2 deeper with it, the blank line stays blank
+    let after = reindent(NOTES, &item(NOTES, 0), &item(NOTES, 0), "  ").expect("reindent");
+    assert!(after.contains(
+        "\n  - [ ] Build the refund API owner:Sam created:2026-10-14 09:12 !! @2026-10-14\n        Refunds go through the ledger service.\n\n        ref:"
+    ));
+    assert_eq!(item(&after, 0).body, item(NOTES, 0).body);
+    // Another calendar picked in the editor: the subtask and its body go to the end of Home, outermost
+    let (after, line) = move_to_calendar(
+        NOTES,
+        &item(NOTES, 1),
+        "- [ ] Design the schema owner:Kim",
+        &["Home".to_string()],
+    )
+    .expect("move");
+    assert!(after.ends_with(
+        "- Dentist @2026-10-16\n- [ ] Design the schema owner:Kim\n      Two tables.\n"
+    ));
+    assert_eq!(line, 9);
+    assert_eq!(item(&after, 3).body, ["Two tables."]);
+}
+
+#[test]
+fn a_new_subtask_goes_after_its_parents_body() {
+    let text = "- [ ] Fix export\n      first\n      second\n- [ ] Next\n";
+    let (after, line) =
+        add(text, "- [ ] Check the CSV", &Place::ChildOf(item(text, 0))).expect("add");
+    assert_eq!(
+        after,
+        "- [ ] Fix export\n      first\n      second\n  - [ ] Check the CSV\n- [ ] Next\n"
+    );
+    assert_eq!(line, 4);
+    assert_eq!(item(&after, 0).body, ["first", "second"]);
+    assert_eq!(item(&after, 1).parent, Some(0));
+    // With a subtask that has a body: after that body too (2 spaces deeper than the parent)
+    let (after, _) = add(NOTES, "- [ ] Review", &Place::ChildOf(item(NOTES, 0))).expect("add");
+    assert!(after.contains("          Two tables.\n  - [ ] Review\n- [ ] Write tests"));
+}
