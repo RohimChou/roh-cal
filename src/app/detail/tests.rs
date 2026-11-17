@@ -1,5 +1,5 @@
 use super::super::write::tests::{app_with_task_file, clean_up};
-use super::super::{Focus, TaskRow, View};
+use super::super::{Focus, TaskRow, TextSpot, View};
 use super::*;
 use crate::test_utils::{mouse, press};
 use ratatui::crossterm::event::{MouseButton, MouseEventKind};
@@ -353,5 +353,57 @@ fn the_wheel_scrolls_the_box_and_a_click_outside_closes_it() {
     // A left click outside closes it and does nothing else
     mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 1, 6);
     assert_eq!((shown(&app), app.selected), (None, selected));
+    clean_up(&path);
+}
+
+#[test]
+fn opening_the_box_drops_text_dragged_over_in_the_popup() {
+    let (mut app, path) = app_with_task_file("detail-drag", TEXT);
+    app.screen = Rect::new(0, 0, 80, 40);
+    (app.view, app.focus) = (View::Month, Focus::Calendar);
+    press(&mut app, KeyCode::Enter);
+    draw(&mut app);
+    // Drag over the start of the first title and let go: that text is copied
+    let at = |char| {
+        spot(&app, |column, row| {
+            ui::day_text_at(&app, column, row, false) == Some(TextSpot { item: 0, char })
+        })
+    };
+    let ((column, row), (end, _)) = (at(0), at(4));
+    mouse(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        column,
+        row,
+    );
+    mouse(&mut app, MouseEventKind::Drag(MouseButton::Left), end, row);
+    mouse(&mut app, MouseEventKind::Up(MouseButton::Left), end, row);
+    assert_eq!(app.to_copy.take().as_deref(), Some("Build"));
+    // A right click opens that item's box: the marked text is let go of
+    right_click(&mut app, (column, row));
+    assert_eq!(shown(&app).as_deref(), Some("Build the refund API"));
+    assert_eq!(app.day_selection(), None);
+    // Closing the box with a click outside copies nothing again when the button comes up over the popup
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 0, 39);
+    mouse(&mut app, MouseEventKind::Up(MouseButton::Left), 0, 39);
+    assert_eq!((shown(&app), app.to_copy.take()), (None, None));
+    clean_up(&path);
+}
+
+#[test]
+fn scrolling_after_the_screen_grew_starts_from_what_is_shown() {
+    // 40 × 13 scrolls 6 (see `j_and_k_scroll_it_down_to_its_last_line`); at 40 × 16 the box is 12 tall
+    // (8 lines show), so the 11 lines scroll 3 at most
+    let text = "- [ ] Pack owner:Sam @2026-10-17\n  one\n  two\n  three\n  four\n  five\n  six\n";
+    let (mut app, path) = app_with_task_file("detail-resize", text);
+    app.screen = Rect::new(0, 0, 40, 13);
+    press(&mut app, KeyCode::Char('v'));
+    for _ in 0..10 {
+        press(&mut app, KeyCode::Char('j'));
+    }
+    app.screen = Rect::new(0, 0, 40, 16);
+    // The box now shows the text scrolled 3; `k` moves it one line up from there
+    press(&mut app, KeyCode::Char('k'));
+    assert_eq!(app.detail().map(|(detail, _)| detail.scroll), Some(2));
     clean_up(&path);
 }

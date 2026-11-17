@@ -12,7 +12,7 @@
 //! │  Refunds go through the ledger service, not the payments   │  ← the body (wraps)
 //! │  table.                                                    │
 //! │                                                            │
-//! ╰─────────────────────────────── jk scroll | e edit | Esc close ╯
+//! ╰──────────────────── jk scroll | e edit | o editor | Esc close ╯
 //! ```
 
 use super::planner::item_color;
@@ -34,6 +34,8 @@ const MAX_WIDTH: u16 = 84;
 const SCREEN_MARGIN: u16 = 2;
 /// Blank cells between the border and the text, left and right
 const PADDING: u16 = 2;
+/// What a tab in a body line is drawn as: 4 cells, the width the parser counts a tab as
+const TAB: &str = "    ";
 
 /// Every line of the box's text at `width` cells: the title, when it is (and its priority), then the
 /// fields and the body, each after a blank line; with neither, a gray line that says there is nothing more
@@ -104,7 +106,8 @@ fn field_lines(item: &Item, app: &App, width: usize) -> Vec<Line<'static>> {
     lines
 }
 
-/// The body in the text color: a line too long wraps, a blank line stays blank
+/// The body in the text color: a line too long wraps, a blank line stays blank; a tab (the extra indent of
+/// a line in a body indented with tabs) is drawn as `TAB` cells, since a terminal cell cannot hold one
 fn body_lines(item: &Item, app: &App, width: usize) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     for text in &item.body {
@@ -112,7 +115,7 @@ fn body_lines(item: &Item, app: &App, width: usize) -> Vec<Line<'static>> {
             lines.push(Line::default());
             continue;
         }
-        let span = Span::styled(text.clone(), Style::new().fg(app.theme.text));
+        let span = Span::styled(text.replace('\t', TAB), Style::new().fg(app.theme.text));
         lines.extend(wrap(&[span], width).into_iter().map(Line::from));
     }
     lines

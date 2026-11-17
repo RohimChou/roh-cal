@@ -32,8 +32,10 @@ impl App {
     }
 
     /// `v` on the chosen item (the agenda, the day popup, the tasks page, a month grid cell, a week box):
-    /// opens its detail box
+    /// opens its detail box; text dragged over in the day popup is let go of (as with any key), so letting
+    /// the button go after closing the box with a click does not copy it again
     pub(super) fn open_detail(&mut self) {
+        self.day_drag = None;
         if let Some(item) = self.chosen_item() {
             self.mode = Mode::Detail(Detail {
                 line: item.line,
@@ -84,11 +86,16 @@ impl App {
         }
     }
 
-    /// Scrolls the detail box `lines` down (negative = up), not past its last line
+    /// Scrolls the detail box `lines` down (negative = up), not past its last line; it starts from what
+    /// the box shows now (after the screen grew, that is less than the scroll it remembers)
     fn scroll_detail(&mut self, lines: i16) {
         let most = ui::detail_max_scroll(self);
         if let Mode::Detail(detail) = &mut self.mode {
-            detail.scroll = detail.scroll.saturating_add_signed(lines).min(most);
+            detail.scroll = detail
+                .scroll
+                .min(most)
+                .saturating_add_signed(lines)
+                .min(most);
         }
     }
 

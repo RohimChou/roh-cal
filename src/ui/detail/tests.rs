@@ -150,3 +150,18 @@ fn a_small_screen_wraps_and_scrolls_with_a_scrollbar() {
         ]
     );
 }
+
+#[test]
+fn a_tab_inside_a_body_line_keeps_its_indent() {
+    // The body is indented with tabs: the first line's tab is the body's indent, the second line's extra
+    // tab stays, drawn as 4 cells
+    let text = "- [ ] Pack @2026-10-17\n\tfirst\n\t\tnested\n";
+    let buffer = draw(Lang::En, text, 1, 0, (60, 20));
+    let rows = rows(&buffer, Rect::new(0, 0, 60, 20));
+    let column = |word: &str| {
+        rows.iter()
+            .find_map(|row| row.find(word))
+            .unwrap_or_else(|| panic!("{word} is not on screen"))
+    };
+    assert_eq!(column("nested"), column("first") + 4);
+}
