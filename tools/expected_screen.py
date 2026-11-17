@@ -261,6 +261,29 @@ def drop_fields(words):
     return out
 
 
+def fields_of(words):
+    """The (key, value) of each `key:value` field among the words, in order; a field whose value is
+    `YYYY-MM-DD` takes a `HH:MM` word right after it into its value"""
+    out, i = [], 0
+    while i < len(words):
+        if FIELD.fullmatch(words[i]):
+            key, value = words[i].split(":", 1)
+            if (re.fullmatch(r"\d{4}-\d{2}-\d{2}", value) and i + 1 < len(words)
+                    and re.fullmatch(r"\d\d:\d\d", words[i + 1])):
+                value += " " + words[i + 1]
+                i += 1
+            out.append((key, value))
+        i += 1
+    return out
+
+
+def after_title(words):
+    """What the lists put after an item's title (not the month grid): ` [owner]` for the first `owner` field"""
+    owners = [value for key, value in fields_of(words) if key == "owner"]
+    return f" [{owners[0]}]" if owners else ""
+
+
+AFTER = {}  # line index → what follows the item's title in the agenda, the week view (`read_items`)
 MARKERS = {}  # line index → what the item's line starts with in the day popup and the week view (`read_items`)
 
 
@@ -280,6 +303,7 @@ def read_items(text, hidden):
             title = (IN_PROGRESS if in_progress else "") + drop_priority(" ".join(drop_fields(m.group(1).split())))
             check = re.match(r"\s*- \[(.)\] ", line)
             MARKERS[i] = "∙ " if check is None else (BOX_ON if check.group(1) in "xX" else BOX_OFF)
+            AFTER[i] = after_title(m.group(1).split())
             items.append((datetime.date.fromisoformat(m.group(2)), m.group(4), title, i, end, in_progress))
     # By date, time (items without a time first), then file order
     items.sort(key=lambda it: (it[0], it[1] is not None, it[1] or "", it[3]))
@@ -413,9 +437,9 @@ def screen(lang, w, h, selected, first, skip, items, groups):
         return sum(1 for it in items if it[0] <= day <= (it[4] or it[0]))
 
     def item_text(e):
-        _, time, title, _, _, _ = e[2]
+        _, time, title, index, _, _ = e[2]
         d = range_text(e[2])
-        rest = (time + " " if time else "") + title
+        rest = (time + " " if time else "") + title + AFTER[index]
         # The chosen item (CHOSEN) only gets a background, which these text rows do not show
         s = " " + rjust(d, 5) + " " + rest
         return ljust(cut(s, colw), colw)
@@ -838,7 +862,7 @@ def week_screen(lang, w, h, first, selected, items, groups):
         if above:
             put(x + 1, y + 1, rjust(cut(t["day_above"](top), iw - 1), iw - 1))
         for r, it in enumerate(listed):
-            line = " " + MARKERS[it[3]] + (range_text(it) + " " if it[4] else "") + (it[1] + " " if it[1] else "") + it[2]
+            line = " " + MARKERS[it[3]] + (range_text(it) + " " if it[4] else "") + (it[1] + " " if it[1] else "") + it[2] + AFTER[it[3]]
             put(x + 1, y + 1 + r + above, cut(line, iw - 1))
         if below:
             rest = n - top - len(listed)
@@ -881,7 +905,7 @@ def week_screen(lang, w, h, first, selected, items, groups):
 def read_tree(text):
     """For the tasks page: read every item in the whole file (items without a date too); a separate,
     simple parser. Returns ([dict(line, text, indent, depth, parent, task, done, in_progress, title, date, end, time,
-    group)]
+    group, after)]
     (in file order), mistakes [(line number, "date" / "time" / "range", the word)])"""
     items, stack, group, in_code, mistakes = [], [], None, False, []
     for n, raw in enumerate(text.splitlines(), start=1):
@@ -953,7 +977,7 @@ def read_tree(text):
         items.append(dict(line=n, text=raw.strip(), indent=indent, depth=len(stack), parent=parent, task=task,
                           done=done, in_progress=in_progress,
                           title=(IN_PROGRESS if in_progress else "") + " ".join(out), date=date, end=end, time=time,
-                          group=group))
+                          group=group, after=after_title(rest.split())))
         stack.append((indent, len(items) - 1))
     return items, mistakes
 
@@ -1115,7 +1139,7 @@ def tasks_screen(lang, w, h, text, groups):
         # One level under the calendar's heading, plus the calendars it is inside, plus its subtask depth
         levels = 1 + (len(paths[it["line"]]) - 1 if paths[it["line"]] else 0) + it["depth"]
         prefix = " " + "  " * levels + marker + " " + check
-        text = it["title"]
+        text = it["title"] + it["after"]
         subtasks = [c for c in children if c["task"]]
         if subtasks:
             text += f"  {sum(c['done'] for c in subtasks)}/{len(subtasks)}"

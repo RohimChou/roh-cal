@@ -212,7 +212,9 @@ fn render_day(frame: &mut Frame, area: Rect, day: Date, app: &App) {
         .take(shown)
         .zip(first_y..)
     {
-        frame.render_widget(popup_line(item, app), Rect::new(inner.x, y, width, 1));
+        let mut line = popup_line(item, app);
+        line.spans.extend(super::after_title(item, app));
+        frame.render_widget(line, Rect::new(inner.x, y, width, 1));
         if chosen == Some(index) {
             let row = Rect::new(inner.x, y, inner.width, 1);
             frame

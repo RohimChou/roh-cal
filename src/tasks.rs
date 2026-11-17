@@ -114,8 +114,6 @@ impl Item {
     }
 
     /// Who it is for: the value of its first `owner:` field, e.g. `Sam` for `owner:Sam`
-    // Only the tests use it so far
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn owner(&self) -> Option<&str> {
         self.fields
             .iter()

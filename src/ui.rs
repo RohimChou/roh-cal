@@ -186,6 +186,17 @@ fn title_span(item: &Item, color: Color, app: &App) -> Span<'static> {
     }
 }
 
+/// What follows an item's title in the lists (the agenda, the day popup, the week view, the tasks page),
+/// in `muted` and never crossed out: ` [Sam]` for its owner (the first `owner:` field). Each list puts it
+/// at the end of its own line; the month grid's cells leave it out (too narrow)
+fn after_title(item: &Item, app: &App) -> Vec<Span<'static>> {
+    let style = Style::new().fg(app.theme.muted);
+    item.owner()
+        .map(|owner| Span::styled(format!(" [{owner}]"), style))
+        .into_iter()
+        .collect()
+}
+
 /// If the cell left of a popup (`area`) holds a CJK character (2 cells wide), its
 /// second half covers the popup's left border (the terminal gets the character
 /// but not the border): replace it with a space before drawing the popup

@@ -564,6 +564,7 @@ pub(super) fn item_line(item: &Item, app: &App) -> Line<'static> {
         Style::new().fg(item_color(item, app)),
     )];
     spans.extend(time_and_title(item, app));
+    spans.extend(super::after_title(item, app));
     Line::from(spans)
 }
 

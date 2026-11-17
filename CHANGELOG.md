@@ -4,7 +4,7 @@ All notable changes to roh-cal are listed here. The format follows [Keep a Chang
 ## [Unreleased]
 ### Added
 - Body: the lines indented under an item that are not items themselves are its notes (task file spec v0.7)
-- Fields: `key:value` words in an item's line (`owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`) are read as fields and left out of the title (task file spec v0.7)
+- Fields: `key:value` words in an item's line (`owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`) are read as fields and left out of the title (task file spec v0.7); the agenda, the day popup, the week view and the tasks page show the first `owner` after the title, grayed (`[Sam]`)
 
 ## [0.1.0] - 2026-10-19
 The first release: v2, a rewrite from scratch. The first version (never released) lives on the [`v1`](https://github.com/RohimChou/roh-cal/tree/v1) branch.

@@ -5633,3 +5633,237 @@ fn while_items_are_chosen_no_box_says_enter_shows_all() {
         ]
     );
 }
+
+/// Items with fields (`owner:Sam`) and bodies (the lines under them)
+const FIELD_TASKS: &str = include_str!("../../testdata/fields.md");
+
+/// An app with today 2026/10/17 selected and `FIELD_TASKS` as the task file
+fn fields_app(lang: Lang) -> App {
+    let mut app = App::new(lang, date(2026, 10, 17), Vec::new());
+    app.set_items(crate::tasks::parse(FIELD_TASKS));
+    app
+}
+
+#[test]
+fn the_agenda_shows_an_items_owner_after_its_title() {
+    // ` [Sam]` after the title, done and in progress too; a title too long is cut, owner and all; no other
+    // field shows (`created:`, `status:`)
+    let mut app = fields_app(Lang::En);
+    app.selected = date(2026, 10, 14);
+    assert_eq!(
+        text_rows(draw_app(&mut app, 80, 18).backend().buffer()),
+        [
+            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
+            "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda            Wed Oct 14, 2026 │",
+            "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "│   Oct 40 │                  1   2   3  ││  10/8 Design the schema [Sam]      ┃",
+            "│       41 │  4   5   6   7   8⠂  9  10  ││ 10/13 Fix the flaky login test [Pri┃",
+            "│       42 │ 11  12  13⠂[14⠂]15⠂ 16⠖ 17⠖ ││ 10/14 🚧 Build the refund API [Sam]┃",
+            "│       43 │ 18  19⠂ 20  21  22  23  24  ││ 10/15 Write the integration tests  ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/16 Review the on-call runbook [K┃",
+            "│          │                             ││ 10/16 Rotate the staging certificat│",
+            "│          │                             ││ 10/16 14:00 Team demo              │",
+            "│          │                             ││ 10/17 Move the nightly export job t│",
+            "│──────────┼─────────────────────────────││─────────────────────────── 3 more ─│",
+            "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
+            "│       46 │  8   9  10  11  12  13  14  ││                                    │",
+            "│       47 │ 15  16  17  18  19  20  21  ││                                    │",
+            "╰────────────────────────────────────────╯╰────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_week_view_shows_an_items_owner_after_its_title() {
+    // Each line as in the day popup, then ` [Kim]`; cut at the box's edge like a long title
+    let mut app = fields_app(Lang::En);
+    (app.view, app.selected) = (View::Week, date(2026, 10, 11));
+    assert_eq!(
+        text_rows(draw_app(&mut app, 80, 25).backend().buffer()),
+        [
+            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "╭─ Sun 10/11 ──────────────────────────╮╭─ Mon 10/12 ──────────────────────────╮",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Tue 10/13 ──────────────────────────╮╭─ Wed 10/14 ──────────────────────────╮",
+            "│ ✓\u{a0}Fix the flaky login test [Priya]   ││ ◌\u{a0}🚧 Build the refund API [Sam]      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Thu 10/15 ──────────────────────────╮╭─ Fri 10/16 ──────────────────────────╮",
+            "│ ◌\u{a0}Write the integration tests        ││ ◌\u{a0}Review the on-call runbook [Kim]   │",
+            "│                                      ││ ◌\u{a0}Rotate the staging certificates    │",
+            "│                                      ││ ∙ 14:00 Team demo                    │",
+            "│                                      ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Sat 10/17 today ────────────────────╮╭──────────────────────────────────────╮",
+            "│ ◌\u{a0}Move the nightly export job to the ││  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa│",
+            "│ ◌\u{a0}Update the README                  ││   Oct 42 │[11] 12  13⠂ 14⠂ 15⠂ 16⠖ 17│",
+            "│ ◌\u{a0}Renew the passport                 ││       43 │ 18  19⠂ 20  21  22  23  24│",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_tasks_page_shows_an_items_owner_after_its_title() {
+    // ` [Sam]` between the title and the subtask count; it wraps with the title
+    let mut app = fields_app(Lang::En);
+    (app.view, app.focus) = (View::Tasks, Focus::Tasks);
+    app.expanded.insert(2);
+    assert_eq!(
+        text_rows(draw_app(&mut app, 70, 22).backend().buffer()),
+        [
+            "   1 calendar   2 month ┃ 3 tasks   4 week",
+            "╭────────────────────────────────────────────────────────────────────╮",
+            "│ Tasks                                                              │",
+            "│────────────────────────────────────────────────────────────────────│",
+            "│ ▾ Work                                                             │",
+            "│   ▾ ◌\u{a0}🚧 Build the refund API [Sam]  1/2               10/14       │",
+            "│       ✓\u{a0}Design the schema [Sam]                         10/8       │",
+            "│       ◌\u{a0}Write the integration tests                    10/15       │",
+            "│     ◌\u{a0}Review the on-call runbook [Kim]                 10/16       │",
+            "│     ◌\u{a0}Rotate the staging certificates                  10/16       │",
+            "│     ✓\u{a0}Fix the flaky login test [Priya]                 10/13       │",
+            "│     ◌\u{a0}Move the nightly export job to the new scheduler 10/17       │",
+            "│       and retire the old cron box [Alexander]                      │",
+            "│     ◌\u{a0}Update the README                                10/17       │",
+            "│     ∙ Sprint planning                                  10/19 10:00 │",
+            "│ ▾ Personal                                                         │",
+            "│     ◌\u{a0}Renew the passport                               10/17       │",
+            "│                                                                    │",
+            "│────────────────────────────────────────────────────────────────────│",
+            "│ Line 2  - [/] Build the refund API owner:Sam created:2026-10-01 09:│",
+            "╰────────────────────────────────────────────────────────────────────╯",
+            " jk move | hl fold | Space check | e edit | a add | o editor | s calen",
+        ]
+    );
+}
+
+#[test]
+fn the_month_grid_leaves_the_owner_out() {
+    // The cells are too narrow: titles only
+    let mut app = fields_app(Lang::En);
+    (app.view, app.selected) = (View::Month, date(2026, 10, 16));
+    let rows = text_rows(draw_app(&mut app, 120, 31).backend().buffer());
+    assert!(rows.iter().any(|row| row.contains("Review the")));
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.contains("[Kim]") || row.contains("[Sam]"))
+    );
+}
+
+#[test]
+fn the_day_popup_keeps_room_for_the_owner() {
+    // 80 × 21, layout 2: a 48-character title and ` [Alexander]` make a 63-cell line (with ` ◌ ` in front),
+    // so the popup is made that wide and the line stays one line
+    let text =
+        "- [ ] Move the nightly export job to the new scheduler owner:Alexander @2026-10-17\n";
+    let mut app = month_app(Lang::En, date(2026, 10, 17), text);
+    app.focus = Focus::Day;
+    let rows = text_rows(draw_app(&mut app, 80, 21).backend().buffer());
+    let lines: Vec<&String> = rows.iter().filter(|row| row.contains("Move the")).collect();
+    assert_eq!(lines.len(), 1, "{rows:#?}");
+    assert!(
+        lines[0].contains("◌\u{a0}Move the nightly export job to the new scheduler [Alexander]")
+    );
+}
+
+#[test]
+fn the_day_popup_puts_the_owner_after_a_wrapped_title_in_its_own_colors() {
+    // 60 × 20, layout 2 (as in `dragging_over_a_wrapped_title_in_the_day_popup_marks_its_characters`): the
+    // popup is 56 wide (x 2), 54 cells inside (x 3-56); the title starts at x 6 and wraps at 54 - 3 - 1 - 6
+    // (` [Sam]`) = 44 cells (lines from the Python `wrap`), ` [Sam]` at the end of its last line (x 50-55);
+    // 4 lines + border + blank rows = 8 tall → y 6, the lines at y 8-11
+    let text = "- [ ] A really long title that just keeps going and going and going past the edge of the box owner:Sam @2026-10-17\n- [x] Fix the login test owner:Priya @2026-10-17\n- [ ] Ship it owner:Kim !! @2026-10-17\n";
+    let mut app = month_app(Lang::En, date(2026, 10, 17), text);
+    app.focus = Focus::Day;
+    app.screen = Rect::new(0, 0, 60, 20);
+    let terminal = draw_app(&mut app, 60, 20);
+    let buffer = terminal.backend().buffer();
+    let rows: Vec<String> = area_rows(buffer, Rect::new(3, 8, 54, 4))
+        .iter()
+        .map(|row| row.trim_end().to_string())
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            " ◌\u{a0}A really long title that just keeps going",
+            "   and going and going past the edge of the box [Sam]",
+            " ✓\u{a0}Fix the login test [Priya]",
+            " ◌\u{a0}Ship it [Kim]",
+        ]
+    );
+    let theme = Theme::default();
+    let plain = |x: u16, y: u16| {
+        let cell = &buffer[(x, y)];
+        (cell.fg, cell.modifier.contains(Modifier::CROSSED_OUT))
+    };
+    // The chosen item: ` [Sam]` gray on the selection background
+    assert_eq!(plain(51, 9), (theme.muted, false));
+    assert_eq!(buffer[(51, 9)].bg, theme.selection);
+    // Done: the title is crossed out, ` [Priya]` (x 25) is not
+    assert!(plain(6, 10).1);
+    assert_eq!(plain(25, 10), (theme.muted, false));
+    // `!!`: the title in its color, ` [Kim]` (x 14) still gray
+    assert_eq!(plain(6, 11), (theme.priority_medium, false));
+    assert_eq!(plain(14, 11), (theme.muted, false));
+    // Dragging from the title's first character to past the right edge of its last line copies the
+    // title only
+    use ratatui::crossterm::event::{
+        KeyModifiers, MouseButton::Left, MouseEvent, MouseEventKind::Down, MouseEventKind::Drag,
+    };
+    for (kind, column, row) in [(Down(Left), 6, 8), (Drag(Left), 59, 9)] {
+        app.handle_mouse(MouseEvent {
+            kind,
+            column,
+            row,
+            modifiers: KeyModifiers::NONE,
+        });
+    }
+    assert_eq!(
+        app.day_selected_text().as_deref(),
+        Some(
+            "A really long title that just keeps going and going and going past the edge of the box"
+        )
+    );
+}
+
+#[test]
+fn the_agenda_and_the_tasks_page_draw_the_owner_gray_and_not_crossed_out() {
+    // fields.md on 10/14 (as in `the_agenda_shows_an_items_owner_after_its_title`): Design the schema is
+    // done (y 4), Build the refund API is `!!` (y 6); ` [Sam]` gray, not crossed out
+    let mut app = fields_app(Lang::En);
+    app.selected = date(2026, 10, 14);
+    let terminal = draw_app(&mut app, 80, 18);
+    let buffer = terminal.backend().buffer();
+    let theme = Theme::default();
+    let at = |text: &str, y: u16| {
+        let row = &text_rows(buffer)[usize::from(y)];
+        let x = row.find(text).expect(text);
+        u16::try_from(Span::raw(&row[..x]).width()).unwrap()
+    };
+    let (sam, title) = (at("[Sam]", 4), at("Design", 4));
+    assert!(buffer[(title, 4)].modifier.contains(Modifier::CROSSED_OUT));
+    assert_eq!(buffer[(sam, 4)].fg, theme.muted);
+    assert!(!buffer[(sam, 4)].modifier.contains(Modifier::CROSSED_OUT));
+    let (sam, title) = (at("[Sam]", 6), at("Build", 6));
+    assert_eq!(buffer[(title, 6)].fg, theme.priority_medium);
+    assert_eq!(buffer[(sam, 6)].fg, theme.muted);
+    // The tasks page: the same on the in-progress parent's line (y 5), bold title, ` [Sam]` not bold
+    (app.view, app.focus) = (View::Tasks, Focus::Tasks);
+    let terminal = draw_app(&mut app, 70, 22);
+    let buffer = terminal.backend().buffer();
+    let row = &text_rows(buffer)[5];
+    let x = u16::try_from(Span::raw(&row[..row.find("[Sam]").expect("owner")]).width()).unwrap();
+    assert_eq!(buffer[(x, 5)].fg, theme.muted);
+    assert!(!buffer[(x, 5)].modifier.contains(Modifier::BOLD));
+}

@@ -463,6 +463,7 @@ fn item_lines(
         Span::styled(item_marker(item), Style::new().fg(color)),
     ];
     let mut text = vec![title];
+    text.extend(super::after_title(item, app));
     if total > 0 {
         text.push(Span::styled(
             format!("  {done}/{total}"),

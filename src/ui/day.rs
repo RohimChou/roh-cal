@@ -191,9 +191,15 @@ fn item_lines(item: &Item, app: &App, width: u16) -> (Vec<Line<'static>>, Vec<Ve
     let title = spans.pop().into_iter().collect::<Vec<_>>();
     let prefix_width = Line::from(spans.clone()).width();
     let tag_width = tag.as_ref().map_or(0, Span::width);
-    let room = usize::from(width).saturating_sub(prefix_width + 1 + tag_width);
-    let wrapped = wrap(&title, room);
+    // What follows the title (`after_title`) goes at the end of its last line: every line keeps room for it
+    let after = super::after_title(item, app);
+    let after_width = Line::from(after.clone()).width();
+    let room = usize::from(width).saturating_sub(prefix_width + 1 + tag_width + after_width);
+    let mut wrapped = wrap(&title, room);
     let cells = title_cells(item, &title, &wrapped, prefix_width);
+    if let Some(last) = wrapped.last_mut() {
+        last.extend(after);
+    }
     let mut wrapped = wrapped.into_iter();
     let mut first = Line::from(
         spans
@@ -410,7 +416,10 @@ fn layout(app: &App, main: Rect) -> (Rect, Rect) {
         .map(|&DayEntry { item, on_day }| {
             let (indent, tag) = indent_and_tag(item, app);
             let line = if on_day {
-                indent + popup_line(item, app).width() + tag.as_ref().map_or(0, Span::width)
+                indent
+                    + popup_line(item, app).width()
+                    + Line::from(super::after_title(item, app)).width()
+                    + tag.as_ref().map_or(0, Span::width)
             } else {
                 parent_line(item, app).width()
             };
