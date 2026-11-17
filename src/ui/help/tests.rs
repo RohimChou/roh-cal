@@ -101,12 +101,12 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    Space    打勾                  4        週            │",
             "│    /        進行中                s        日曆清單      │",
             "│    e        編輯                  .        隱藏做完的    │",
-            "│    a / A    新增 / 新增子任務     Tab      換框          │",
-            "│    r        改期                                         │",
-            "│    d        刪除                系統                     │",
-            "│    u        復原                  ?        說明          │",
-            "│    o        編輯器                ,        設定          │",
-            "│                                   q        離開          │",
+            "│    v        內容                  Tab      換框          │",
+            "│    a / A    新增 / 新增子任務                            │",
+            "│    r        改期                系統                     │",
+            "│    d        刪除                  ?        說明          │",
+            "│    u        復原                  ,        設定          │",
+            "│    o        編輯器                q        離開          │",
             "│                                                          │",
             "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─────────────────────────────╯",
         ]
@@ -145,11 +145,11 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    Space   打勾                  2       大月曆        │",
             "│    /       進行中                3       任務頁        │",
             "│    e       編輯                  4       週            │",
-            "│    a / A   新增 / 新增子任務     s       日曆清單      │",
-            "│    r       改期                  .       隱藏做完的    │",
-            "│    d       刪除                  Tab     換框          │",
-            "│    u       復原                                        │",
-            "│                                系統                    │",
+            "│    v       內容                  s       日曆清單      │",
+            "│    a / A   新增 / 新增子任務     .       隱藏做完的    │",
+            "│    r       改期                  Tab     換框          │",
+            "│    d       刪除                                        │",
+            "│    u       復原                系統                    │",
             "│                                  ?       說明          │",
             "│                                  ,       設定          │",
             "│                                  q       離開          │",
@@ -415,14 +415,14 @@ fn full_page_lists_every_section_side_by_side_without_aligning() {
         let (area, rows, _) = draw(
             lang,
             100,
-            47,
+            48,
             Help {
                 full: true,
                 scroll: 0,
             },
         );
-        // The longer column (right) is 43 lines + padding 2 + border 2: it just fits, no scrolling
-        assert_eq!(area.height, 47, "{lang:?}");
+        // The longer column (right) is 44 lines + padding 2 + border 2: it just fits, no scrolling
+        assert_eq!(area.height, 48, "{lang:?}");
         let text = rows.join("\n");
         for section in page.left.iter().chain(page.right) {
             assert!(text.contains(section.title), "{}", section.title);

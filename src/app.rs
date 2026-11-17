@@ -2,6 +2,7 @@
 
 mod cells;
 mod day;
+mod detail;
 mod editor;
 mod help;
 mod moving;
@@ -12,6 +13,7 @@ mod text_drag;
 mod write;
 
 pub use day::DayEntry;
+pub use detail::Detail;
 pub use editor::{Editor, Target};
 pub use help::Help;
 pub use moving::Moving;
@@ -339,6 +341,8 @@ pub enum Mode {
     },
     /// Editor box (`e`, `a`, `A`)
     Editor(Editor),
+    /// Detail box (`v` on an item): its title, when it is, its fields and its body
+    Detail(Detail),
     /// Rescheduling (`r`): which item to move
     Moving(Moving),
     /// The intro played at start (`ui::splash`), since `opened`: it closes after `SPLASH_FOR`, and any key, a
@@ -914,6 +918,8 @@ impl App {
             Mode::ConfirmDeleteCalendar { .. } => self.answer_delete_calendar(key),
             // Editor box: keys are typing (Enter saves, Esc cancels)
             Mode::Editor(_) => self.handle_editor_key(key),
+            // Detail box: scrolling, editing, closing
+            Mode::Detail(_) => self.handle_detail_key(key),
             // Rescheduling: only moving the date, confirming, cancelling
             Mode::Moving(_) => self.handle_moving_key(key),
             // The intro: skipped above
@@ -1074,9 +1080,10 @@ impl App {
         }
     }
 
-    /// Keys on the chosen item, the same in the agenda, the day popup and on the tasks page (all write back
-    /// to the task file): `Space` / `x` check (asking first) / uncheck, `/` in progress, `r` reschedule, `e` / `Enter` edit, `a`
-    /// add, `A` add a subtask, `d` delete; other keys do nothing
+    /// Keys on the chosen item, the same in the agenda, the day popup and on the tasks page (all but `v`
+    /// write back to the task file): `Space` / `x` check (asking first) / uncheck, `/` in progress, `r`
+    /// reschedule, `e` / `Enter` edit, `a` add, `A` add a subtask, `d` delete, `v` its detail box; other keys
+    /// do nothing
     fn handle_item_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char(' ' | 'x') => self.ask_check(),
@@ -1086,6 +1093,7 @@ impl App {
             KeyCode::Char('a') => self.start_adding(),
             KeyCode::Char('A') => self.start_adding_subtask(),
             KeyCode::Char('d') => self.ask_delete(),
+            KeyCode::Char('v') => self.open_detail(),
             _ => {}
         }
     }
@@ -1332,6 +1340,8 @@ impl App {
             }
             // Editor box: the `#` list takes clicks and the wheel, a click outside = cancel (Esc)
             Mode::Editor(_) => self.handle_editor_mouse(mouse),
+            // Detail box: the mouse does nothing (the screen under it gets nothing either)
+            Mode::Detail(_) => {}
             // Rescheduling: the wheel moves the selected day as usual, clicking a date picks the new date,
             // other clicks are ignored
             Mode::Moving(_) => self.handle_moving_mouse(mouse),

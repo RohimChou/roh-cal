@@ -257,9 +257,13 @@ impl App {
     /// day (not on the tasks page) shows without its date (`edit::hide_day`, which leaves a multi-day
     /// range as it is)
     pub(super) fn start_editing(&mut self) {
-        let Some(item) = self.chosen_item().cloned() else {
-            return;
-        };
+        if let Some(item) = self.chosen_item().cloned() {
+            self.edit_item(item);
+        }
+    }
+
+    /// Opens the editor with `item`'s line (see `start_editing`)
+    pub(super) fn edit_item(&mut self, item: Item) {
         let line = item.line_text.trim();
         let day = Some(self.selected)
             .filter(|&day| self.view != super::View::Tasks && item.date == Some(day));

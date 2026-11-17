@@ -3748,10 +3748,10 @@ fn the_day_popup_lists_every_item_of_the_day_over_the_big_calendar() {
         ]
     );
     // The bottom border's right end: the switch for grouping by calendar (on by default). The key hints
-    // are 87 cells, so at 60 cells wide 「d 刪除 | c 分組 | Esc 關閉」 is cut
+    // are 96 cells, so at 60 cells wide 「r 改期 | d 刪除 | c 分組 | Esc 關閉」 is cut
     assert_eq!(
         text_rows(buffer)[20],
-        " jk 移動 | hl 換天 | Space 打勾 | e 編輯 | a 新增 | r 改期 |"
+        " jk 移動 | hl 換天 | Space 打勾 | e 編輯 | v 內容 | a 新增 |"
     );
     // The border has the color of where the keyboard is; the chosen row (y 8) has the selection
     // background from border to border (x 8-51, the padding cells too), the others none; its dates are
@@ -4922,7 +4922,7 @@ fn a_toast_covers_the_right_end_of_the_bottom_row() {
     let terminal = draw_app(&mut app, 60, 20);
     assert_eq!(
         text_rows(terminal.backend().buffer())[19],
-        " jk move | hl day | Space check | e edit | a add | r resched"
+        " jk move | hl day | Space check | e edit | v details | a add"
     );
 }
 

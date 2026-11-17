@@ -461,7 +461,11 @@ impl App {
     /// write re-reads the file anyway. A file that cannot be read (e.g. deleted) leaves the screen as it is
     pub(super) fn refresh_tasks(&mut self) {
         let busy = match self.mode {
-            Mode::Normal | Mode::Help(_) | Mode::Settings { .. } | Mode::Splash { .. } => false,
+            Mode::Normal
+            | Mode::Help(_)
+            | Mode::Settings { .. }
+            | Mode::Splash { .. }
+            | Mode::Detail(_) => false,
             Mode::Editor(_)
             | Mode::Moving(_)
             | Mode::ConfirmCheck(_)
@@ -514,10 +518,12 @@ impl App {
     }
 
     /// Maps the line numbers the screen remembers (the item chosen on the tasks page, expanded
-    /// subtasks) to line numbers after the write with `map`; ones with no match (deleted) are forgotten
+    /// subtasks, the detail box's item) to line numbers after the write with `map`; ones with no match
+    /// (deleted) are forgotten
     fn remap_lines(&mut self, map: impl Fn(usize) -> Option<usize>) {
         self.expanded = self.expanded.iter().filter_map(|&line| map(line)).collect();
         self.tasks_line = self.tasks_line.and_then(&map);
+        self.remap_detail(&map);
     }
 
     /// Swaps in a new set of items (at start, after a write, a reload or an undo); the side menu re-lists
@@ -525,7 +531,8 @@ impl App {
     /// If the agenda has fewer items (e.g. the item just added was undone), the keyboard
     /// is in the agenda and the chosen position is out of range: choose the last item;
     /// if no items are left, go back to the calendar;
-    /// the day popup keeps its choice in range too, and stays open with none left (see `keep_day_choice`)
+    /// the day popup keeps its choice in range too, and stays open with none left (see `keep_day_choice`);
+    /// the detail box finds its item again, or closes when it is gone
     pub(crate) fn set_items(
         &mut self,
         Parsed {
@@ -563,6 +570,7 @@ impl App {
         self.warnings = warnings;
         self.headings = headings;
         self.keep_choice_in_range();
+        self.find_detail_item();
     }
 }
 

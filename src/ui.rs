@@ -5,6 +5,7 @@
 
 mod confirm;
 mod day;
+mod detail;
 mod editor;
 mod help;
 mod month;
@@ -251,6 +252,11 @@ fn render_scrollbar(
     frame.render_stateful_widget(scrollbar, area.inner(Margin::new(0, 1)), &mut state);
 }
 
+/// How far down the open detail box can scroll: see `detail::max_scroll`
+pub fn detail_max_scroll(app: &App) -> u16 {
+    detail::max_scroll(app)
+}
+
 /// How wide the side menu is (incl. its border) when it is on screen: see `side::width`
 pub fn side_width(app: &App) -> u16 {
     side::width(app)
@@ -491,6 +497,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
     // The edit box, help page and settings page go on top of everything
     match &app.mode {
         Mode::Editor(editor) => editor::render(frame, editor, app),
+        Mode::Detail(_) => detail::render(frame, app),
         Mode::Help(help) => help::render(frame, app, *help),
         Mode::Settings { page, .. } => {
             // First scroll so the chosen row is visible (kept in the settings page's `top` and
