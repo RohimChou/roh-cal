@@ -4,7 +4,8 @@
 # Work
 ## Project A
 - [x] Write spec @2026-10-08
-- [/] Build API !! @2026-10-14
+- [/] Build API owner:Sam !! @2026-10-14
+      Auth first, then the endpoints.
   - [x] Design schema
   - [ ] Write tests @2026-10-15
 - Team demo @2026-10-16 14:00

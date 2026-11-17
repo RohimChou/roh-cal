@@ -105,9 +105,19 @@ mod tests {
 
     #[test]
     fn the_sample_week_becomes_the_week_of_today() {
-        // The sample itself: 15 items, no mistakes
+        // The sample itself: 15 items, no mistakes; one with an owner and a body (Build API)
         let parsed = tasks::parse(TEXT);
         assert_eq!((parsed.items.len(), parsed.warnings.len()), (15, 0));
+        let with = |has: fn(&tasks::Item) -> bool| {
+            parsed
+                .items
+                .iter()
+                .filter(|item| has(item))
+                .map(|item| item.title.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(with(|item| item.owner().is_some()), ["Build API"]);
+        assert_eq!(with(|item| !item.body.is_empty()), ["Build API"]);
         // Today inside the sample's week (Mon 2026-10-12 to Sun 2026-10-18): the sample as it is
         for day in [12, 15, 18] {
             assert_eq!(text(date(2026, 10, day)), TEXT, "{day}");

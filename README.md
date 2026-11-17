@@ -60,7 +60,8 @@ The very first time (and with every `--sample`), it opens with a 5.5-second intr
 
 ```markdown
 # Work
-- [ ] Review the payment API !! @2026-10-14
+- [ ] Review the payment API owner:Sam !! @2026-10-14
+      Check the retry policy first.
   - [ ] Write the integration tests @2026-10-13
 - Weekly meeting @2026-10-19 10:00
 - Business trip @2026-10-28..2026-11-03
