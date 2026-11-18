@@ -117,6 +117,67 @@ impl App {
         }
     }
 
+    /// `K` / `J` in the agenda, the day popup or a cell's items: moves the chosen item up / down among its
+    /// day's numbered items (the ones with `order:N`, listed first on the day, see `Item::order`), and
+    /// writes the new numbers back, all in one write (one `u` undoes it):
+    /// - `K` on an item without a number: it becomes the last numbered one (so the first `K` of a day
+    ///   makes its number 1); on a numbered one: it swaps places with the one before it; nothing on the first
+    /// - `J` on a numbered item: it swaps places with the one after it; the last one loses its number and
+    ///   goes back among the rest; nothing on an item without a number
+    ///
+    /// The day's numbered items are then numbered 1, 2, 3… in their new order; only the lines whose number
+    /// changes are rewritten. The day is the one the item is listed on (the agenda's row; the selected day in
+    /// the popup and the cells), and only the items shown there take part
+    pub(super) fn move_in_day(&mut self, up: bool) {
+        let Some(chosen) = self.chosen_item().cloned() else {
+            return;
+        };
+        let day = match self.focus {
+            Focus::Agenda => self.chosen().map(|entry| entry.date),
+            Focus::Day | Focus::Cell => Some(self.selected),
+            Focus::Calendar | Focus::Side | Focus::Tasks => None,
+        };
+        let Some(day) = day else {
+            return;
+        };
+        // The day's numbered items in the order they are listed, then with the chosen one moved
+        let mut numbered: Vec<Item> = self
+            .items_on(day)
+            .into_iter()
+            .filter(|item| item.order().is_some())
+            .cloned()
+            .collect();
+        let place = numbered.iter().position(|item| item.line == chosen.line);
+        let mut changes = Vec::new();
+        match (place, up) {
+            (None, true) => numbered.push(chosen.clone()),
+            (Some(place), true) if place > 0 => numbered.swap(place, place - 1),
+            (Some(place), false) if place + 1 < numbered.len() => numbered.swap(place, place + 1),
+            (Some(place), false) => {
+                numbered.remove(place);
+                changes.push((&chosen, None));
+            }
+            // `K` on the first one, `J` on an item without a number
+            _ => return,
+        }
+        for (item, number) in numbered.iter().zip(1..) {
+            if item.order() != Some(number) {
+                changes.push((item, Some(number)));
+            }
+        }
+        let Some((path, text)) = self.read_tasks() else {
+            return;
+        };
+        match edit::set_orders(&text, &changes) {
+            Ok(after) => {
+                if self.write_tasks(&path, text, after, chosen.title.clone()) {
+                    self.keep_chosen_line(chosen.line);
+                }
+            }
+            Err(edit::Changed) => self.reload(&text),
+        }
+    }
+
     /// `d`: first counts how many items deleting the chosen one would remove
     /// (including subtasks), then asks the user in the confirm box (only `d` again or `y` deletes)
     pub(super) fn ask_delete(&mut self) {

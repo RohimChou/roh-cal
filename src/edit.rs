@@ -2,12 +2,13 @@
 //! (the caller writes the file with `files::write_atomically`)
 //!
 //! Only the part being changed is touched (check off, edit, reschedule: that line; delete, indent, move to
-//! another calendar: that block; move up / down: those two blocks; add: one inserted line). Every other character stays as it is,
+//! another calendar: that block; move up / down: those two blocks; add: one inserted line; a day's order:
+//! the lines whose `order:` number changes). Every other character stays as it is,
 //! including whether line endings are `\n` or `\r\n`.
 //! Every change checks first: if the line is not what was read (e.g. it was just edited in Obsidian),
 //! nothing is changed and `Changed` is returned
 
-use crate::tasks::{self, Heading, HeadingLine, Item, Mark, WarningKind};
+use crate::tasks::{self, Heading, HeadingLine, Item, Mark, Priority, WarningKind};
 use jiff::{ToSpan, civil::Date};
 
 /// The line differs from when it was read (edited elsewhere, a line added above, the file got shorter),
@@ -982,6 +983,76 @@ fn rescheduled(line: &str, item: &Item, to: Date) -> String {
     }
     // Not found (cannot happen: a date the parser read must be on this line): leave the line as is
     line.to_string()
+}
+
+/// Give items their place on their day (`K` / `J` in the calendar views), all in one write: each item's line
+/// gets `order:<number>` (`Some`), or loses its `order:` fields (`None`); the rest of those lines and every
+/// other line stay as they are; return the whole changed file. `Changed` if one of the lines differs from
+/// when it was read (or is gone)
+///
+/// E.g. `- [ ] Ship the fix !! @2026-10-17` with `Some(1)` → `- [ ] Ship the fix order:1 !! @2026-10-17`
+pub fn set_orders(text: &str, changes: &[(&Item, Option<u32>)]) -> Result<String, Changed> {
+    let mut result = String::with_capacity(text.len() + 16 * changes.len());
+    let mut written = 0;
+    for (index, (content, segment)) in text.lines().zip(text.split_inclusive('\n')).enumerate() {
+        let Some((item, order)) = changes.iter().find(|(item, _)| item.line == index + 1) else {
+            result.push_str(segment);
+            continue;
+        };
+        if content != item.line_text {
+            return Err(Changed);
+        }
+        result.push_str(&with_order(content, *order));
+        result.push_str(&segment[content.len()..]);
+        written += 1;
+    }
+    if written == changes.len() {
+        Ok(result)
+    } else {
+        Err(Changed)
+    }
+}
+
+/// An item's line with its place on its day set to `order` (see `set_orders`): its first `order:` field
+/// becomes `order:<number>`; without one, `order:<number>` goes in front of the first priority or date
+/// (after the title and the other fields, as the spec's convention says), else at the end of the line,
+/// before a trailing `^id`. `None`: every `order:` field comes out, with the blank before it
+fn with_order(line: &str, order: Option<u32>) -> String {
+    let words = word_spans(line);
+    let is_order = |start: usize, end: usize| {
+        tasks::field(&line[start..end]).is_some_and(|(key, _)| key == "order")
+    };
+    let Some(number) = order else {
+        let mut kept = String::with_capacity(line.len());
+        // Where the part of the line not copied yet starts
+        let mut from = 0;
+        // Word 0 is the `-`, so a field always has a word before it
+        for pair in words.windows(2) {
+            let [(_, before_end), (start, end)] = [pair[0], pair[1]];
+            if is_order(start, end) {
+                // Copy up to the end of the word before it: the blank in between goes with the field
+                kept.push_str(&line[from..before_end]);
+                from = end;
+            }
+        }
+        kept.push_str(&line[from..]);
+        return kept;
+    };
+    let new = format!("order:{number}");
+    if let Some(&(start, end)) = words.iter().find(|&&(start, end)| is_order(start, end)) {
+        return format!("{}{new}{}", &line[..start], &line[end..]);
+    }
+    let last = words.len().saturating_sub(1);
+    let before = words.iter().enumerate().find(|&(index, &(start, end))| {
+        let word = &line[start..end];
+        Priority::from_word(word).is_some()
+            || is_date_word(word)
+            || (index == last && tasks::is_block_id(word))
+    });
+    match before {
+        Some((_, &(start, _))) => format!("{}{new} {}", &line[..start], &line[start..]),
+        None => format!("{} {new}", line.trim_end()),
+    }
 }
 
 /// Where `word` first appears in `line` as a whole word (whitespace or line start / end on both sides)

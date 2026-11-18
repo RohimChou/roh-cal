@@ -148,9 +148,9 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    v       內容                  s       日曆清單      │",
             "│    a / A   新增 / 新增子任務     .       隱藏做完的    │",
             "│    r       改期                  Tab     換框          │",
-            "│    d       刪除                                        │",
-            "│    u       復原                系統                    │",
-            "│                                  ?       說明          │",
+            "│    K / J   順序：往前 / 往後                           │",
+            "│    d       刪除                系統                    │",
+            "│    u       復原                  ?       說明          │",
             "│                                  ,       設定          │",
             "│                                  q       離開          │",
             "│                                                        │",
@@ -415,14 +415,14 @@ fn full_page_lists_every_section_side_by_side_without_aligning() {
         let (area, rows, _) = draw(
             lang,
             100,
-            48,
+            49,
             Help {
                 full: true,
                 scroll: 0,
             },
         );
-        // The longer column (right) is 44 lines + padding 2 + border 2: it just fits, no scrolling
-        assert_eq!(area.height, 48, "{lang:?}");
+        // The longer column (right) is 45 lines + padding 2 + border 2: it just fits, no scrolling
+        assert_eq!(area.height, 49, "{lang:?}");
         let text = rows.join("\n");
         for section in page.left.iter().chain(page.right) {
             assert!(text.contains(section.title), "{}", section.title);

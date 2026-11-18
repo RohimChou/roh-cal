@@ -908,3 +908,133 @@ fn the_chosen_item_stays_chosen_when_a_change_made_elsewhere_reorders_its_day() 
     assert_eq!(chosen(&app).as_deref(), Some("Email Kevin"));
     clean_up(&path);
 }
+
+#[test]
+fn shift_k_and_shift_j_move_the_chosen_item_in_its_days_order() {
+    // 10/17 in the agenda: Email Amy (no time), Review PRs 09:00, Ship the fix 14:00; then Next week
+    let text = "# Work\n- [ ] Review PRs @2026-10-17 09:00\n- [ ] Ship the fix !! @2026-10-17 14:00\n\
+                - [ ] Email Amy owner:Sam @2026-10-17\n- [ ] Next week @2026-10-24\n";
+    let (mut app, path) = app_with_task_file("order", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    let file = |ship: &str, email: &str, next: &str| {
+        format!(
+            "# Work\n- [ ] Review PRs @2026-10-17 09:00\n- [ ] Ship the fix{ship} !! @2026-10-17 14:00\n\
+             - [ ] Email Amy owner:Sam{email} @2026-10-17\n- [ ] Next week{next} @2026-10-24\n"
+        )
+    };
+    let chosen = |app: &App| {
+        (
+            app.agenda_index,
+            app.chosen_item().map(|item| item.title.clone()),
+        )
+    };
+    // K on Ship the fix (3rd, no number yet): it becomes the day's number 1 and goes first, still chosen
+    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(read(), file(" order:1", "", ""));
+    assert_eq!(chosen(&app), (0, Some("Ship the fix".into())));
+    // K on Email Amy (now 2nd): the last numbered one, number 2
+    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(read(), file(" order:1", " order:2", ""));
+    assert_eq!(chosen(&app), (1, Some("Email Amy".into())));
+    // K again: it swaps places with number 1 (both lines in one write)
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(read(), file(" order:2", " order:1", ""));
+    assert_eq!(chosen(&app), (0, Some("Email Amy".into())));
+    // K on the first one: nothing to write; so one `u` takes back the swap, both lines
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(read(), file(" order:2", " order:1", ""));
+    press(&mut app, KeyCode::Char('u'));
+    assert_eq!(read(), file(" order:1", " order:2", ""));
+    // J on Email Amy (number 2, the last one): it loses its number and goes back among the rest
+    app.choose(1);
+    assert_eq!(chosen(&app), (1, Some("Email Amy".into())));
+    press(&mut app, KeyCode::Char('J'));
+    assert_eq!(read(), file(" order:1", "", ""));
+    assert_eq!(chosen(&app), (1, Some("Email Amy".into())));
+    // J on an item without a number: nothing
+    press(&mut app, KeyCode::Char('J'));
+    assert_eq!(read(), file(" order:1", "", ""));
+    assert_eq!(app.notice, None);
+    // Another day has its own numbers: K on Next week makes it that day's number 1
+    app.choose(3);
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(read(), file(" order:1", "", " order:1"));
+    assert_eq!(chosen(&app), (3, Some("Next week".into())));
+    // J on Ship the fix (the only numbered one on 10/17): the file is as it was, but for Next week
+    app.choose(0);
+    press(&mut app, KeyCode::Char('J'));
+    assert_eq!(read(), file("", "", " order:1"));
+    clean_up(&path);
+}
+
+#[test]
+fn moving_an_item_in_its_days_order_renumbers_the_days_numbered_items() {
+    // 10/17: C and D both `order:5` (file order between them), then A and B
+    let text = "- [ ] A @2026-10-17\n- [ ] B @2026-10-17\n- [ ] C order:5 @2026-10-17\n- [x] D order:5 @2026-10-17\n";
+    let (mut app, path) = app_with_task_file("order-renumber", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    let chosen = |app: &App| app.chosen_item().map(|item| item.title.clone());
+    // The day popup lists C, D, A, B; K on B: the numbered ones become 1, 2, 3 in the order listed
+    app.set_view(View::Month);
+    app.focus = Focus::Day;
+    app.day_index = 3;
+    assert_eq!(chosen(&app), Some("B".into()));
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(
+        read(),
+        "- [ ] A @2026-10-17\n- [ ] B order:3 @2026-10-17\n- [ ] C order:1 @2026-10-17\n- [x] D order:2 @2026-10-17\n"
+    );
+    assert_eq!((app.day_index, chosen(&app)), (2, Some("B".into())));
+    // With done tasks hidden, D is not listed and takes no part: K swaps B with C, D keeps its number
+    app.settings.calendar_list.hide_done = true;
+    app.day_index = 1;
+    assert_eq!(chosen(&app), Some("B".into()));
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(
+        read(),
+        "- [ ] A @2026-10-17\n- [ ] B order:1 @2026-10-17\n- [ ] C order:2 @2026-10-17\n- [x] D order:2 @2026-10-17\n"
+    );
+    assert_eq!((app.day_index, chosen(&app)), (0, Some("B".into())));
+    // A box's items in the week view (B, C, A): J on B swaps it with C
+    app.set_view(View::Week);
+    app.focus = Focus::Cell;
+    app.cell_index = 0;
+    assert_eq!(chosen(&app), Some("B".into()));
+    press(&mut app, KeyCode::Char('J'));
+    assert_eq!(
+        read(),
+        "- [ ] A @2026-10-17\n- [ ] B order:2 @2026-10-17\n- [ ] C order:1 @2026-10-17\n- [x] D order:2 @2026-10-17\n"
+    );
+    assert_eq!((app.cell_index, chosen(&app)), (1, Some("B".into())));
+    // The tasks page keeps `J` / `K` for moving in the file: B (line 2) swaps with C below it, numbers stay
+    app.set_view(View::Tasks);
+    app.tasks_line = Some(2);
+    press(&mut app, KeyCode::Char('J'));
+    assert_eq!(
+        read(),
+        "- [ ] A @2026-10-17\n- [ ] C order:1 @2026-10-17\n- [ ] B order:2 @2026-10-17\n- [x] D order:2 @2026-10-17\n"
+    );
+    clean_up(&path);
+}
+
+#[test]
+fn moving_in_the_days_order_reloads_when_the_file_changed_elsewhere() {
+    let text = "- [ ] A @2026-10-17\n- [ ] B order:1 @2026-10-17\n";
+    let (mut app, path) = app_with_task_file("order-elsewhere", text);
+    // B (numbered, listed first) is chosen: K on the first one does not even read the file
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(app.notice, None);
+    // A's line is edited elsewhere, then K on A: not written, reloaded
+    press(&mut app, KeyCode::Char('j'));
+    std::fs::write(&path, text.replace("- [ ] A", "- [ ] A2")).expect("write");
+    press(&mut app, KeyCode::Char('K'));
+    assert_eq!(app.notice, Some(Notice::Reloaded));
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "- [ ] A2 @2026-10-17\n- [ ] B order:1 @2026-10-17\n"
+    );
+    clean_up(&path);
+}

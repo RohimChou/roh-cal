@@ -1168,3 +1168,79 @@ fn a_new_subtask_goes_after_its_parents_body() {
     let (after, _) = add(NOTES, "- [ ] Review", &Place::ChildOf(item(NOTES, 0))).expect("add");
     assert!(after.contains("          Two tables.\n  - [ ] Review\n- [ ] Write tests"));
 }
+
+#[test]
+fn set_orders_writes_each_items_place_on_its_day_into_its_line() {
+    // One line each: what it is, the place to give it (`None` = take it away), what it becomes
+    let cases: [(&str, Option<u32>, &str); 12] = [
+        // No `order:` yet: in front of the priority or the date, after the title and the other fields
+        (
+            "- [ ] Ship the fix !! @2026-10-17 14:00",
+            Some(1),
+            "- [ ] Ship the fix order:1 !! @2026-10-17 14:00",
+        ),
+        (
+            "- [ ] Email Amy owner:Sam @2026-10-17",
+            Some(2),
+            "- [ ] Email Amy owner:Sam order:2 @2026-10-17",
+        ),
+        (
+            "- Trip @2026-10-16..2026-10-18",
+            Some(3),
+            "- Trip order:3 @2026-10-16..2026-10-18",
+        ),
+        // Nothing to put it in front of: at the end, before a trailing block id
+        ("- Plain", Some(1), "- Plain order:1"),
+        ("- Note ^id-1", Some(4), "- Note order:4 ^id-1"),
+        ("- [ ] Wow ! @Kevin", Some(1), "- [ ] Wow order:1 ! @Kevin"),
+        // Already has one: only the number changes (the first `order:`, also one that is not a number)
+        (
+            "  - [ ] Call order:3 @2026-10-17",
+            Some(1),
+            "  - [ ] Call order:1 @2026-10-17",
+        ),
+        (
+            "- [ ] A order:soon order:2 @2026-10-17",
+            Some(1),
+            "- [ ] A order:1 order:2 @2026-10-17",
+        ),
+        ("- [ ] Same order:2", Some(2), "- [ ] Same order:2"),
+        // Taken away: every `order:` with the blank before it
+        (
+            "- [ ] Call order:3 @2026-10-17",
+            None,
+            "- [ ] Call @2026-10-17",
+        ),
+        (
+            "- [ ] A order:soon  order:2 @2026-10-17",
+            None,
+            "- [ ] A @2026-10-17",
+        ),
+        ("- [ ] Last order:12", None, "- [ ] Last"),
+    ];
+    for (line, order, expected) in cases {
+        let text = format!("# Work\n{line}\n- other order:9\n");
+        assert_eq!(
+            set_orders(&text, &[(&item(&text, 0), order)]),
+            Ok(format!("# Work\n{expected}\n- other order:9\n")),
+            "{line:?} {order:?}"
+        );
+    }
+    // Several lines in one go, `\r\n` endings kept, the other lines untouched
+    let text = "- [ ] a order:1 @2026-10-17\r\n- [ ] b @2026-10-17\r\n      note order:7\r\n- [ ] c order:2 @2026-10-17\r\n";
+    let (a, b, c) = (item(text, 0), item(text, 1), item(text, 2));
+    assert_eq!(
+        set_orders(text, &[(&c, Some(1)), (&a, None), (&b, Some(2))]),
+        Ok("- [ ] a @2026-10-17\r\n- [ ] b order:2 @2026-10-17\r\n      note order:7\r\n- [ ] c order:1 @2026-10-17\r\n".to_string())
+    );
+    // One of the lines changed elsewhere (or is gone): nothing is written
+    let elsewhere = "- [ ] a order:1 @2026-10-17\r\n- [x] b @2026-10-17\r\n      note order:7\r\n- [ ] c order:2 @2026-10-17\r\n";
+    assert_eq!(
+        set_orders(elsewhere, &[(&c, Some(1)), (&b, Some(2))]),
+        Err(Changed)
+    );
+    assert_eq!(
+        set_orders("- [ ] a order:1 @2026-10-17\r\n", &[(&c, Some(1))]),
+        Err(Changed)
+    );
+}

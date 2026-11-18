@@ -1094,8 +1094,9 @@ impl App {
 
     /// Keys on the chosen item, the same in the agenda, the day popup and on the tasks page (all but `v`
     /// write back to the task file): `Space` / `x` check (asking first) / uncheck, `/` in progress, `r`
-    /// reschedule, `e` / `Enter` edit, `a` add, `A` add a subtask, `d` delete, `v` its detail box; other keys
-    /// do nothing
+    /// reschedule, `e` / `Enter` edit, `a` add, `A` add a subtask, `d` delete, `v` its detail box, `K` / `J`
+    /// up / down in its day's order (`move_in_day`; the tasks page takes `J` / `K` itself, there they move
+    /// the item in the file); other keys do nothing
     fn handle_item_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char(' ' | 'x') => self.ask_check(),
@@ -1106,6 +1107,8 @@ impl App {
             KeyCode::Char('A') => self.start_adding_subtask(),
             KeyCode::Char('d') => self.ask_delete(),
             KeyCode::Char('v') => self.open_detail(),
+            KeyCode::Char('K') => self.move_in_day(true),
+            KeyCode::Char('J') => self.move_in_day(false),
             _ => {}
         }
     }
