@@ -586,8 +586,9 @@ pub(super) fn item_color(item: &Item, app: &App) -> Color {
     }
 }
 
-/// The part of an item's line after its date: its time (only if it has one, see `secondary_color`) and
-/// its title, e.g. 「17:30 交週報」; the title is always the last span
+/// The part of an item's line after its date: the number of its place on its day (only with an `order:`
+/// field, see `order_spans`), its time (only if it has one, see `secondary_color`) and its title, e.g.
+/// 「17:30 交週報」, 「 1  17:30 交週報」; the title is always the last span
 pub(super) fn time_and_title(item: &Item, app: &App) -> Vec<Span<'static>> {
     let time = item.time.map(|time| {
         Span::styled(
@@ -595,8 +596,11 @@ pub(super) fn time_and_title(item: &Item, app: &App) -> Vec<Span<'static>> {
             Style::new().fg(secondary_color(item, app)),
         )
     });
-    time.into_iter()
-        .chain([title_span(item, item_color(item, app), app)])
+    let color = item_color(item, app);
+    super::order_spans(item, color)
+        .into_iter()
+        .chain(time)
+        .chain([title_span(item, color, app)])
         .collect()
 }
 

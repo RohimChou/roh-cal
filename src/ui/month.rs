@@ -560,7 +560,8 @@ fn render_bars(
 
 /// A multi-day item's band: 「 09:00 New Year trip」 on the `range` background (the whole band, set on the
 /// `Line`; `range_alt` on the 2nd, 4th… line under the date, `lane` 1, 3…, so bars stacked on lines next
-/// to each other read as two); `time` = write the time (only where the item starts). The title is colored like layout 1's
+/// to each other read as two); `time` = write the time (only where the item starts); the number of its place
+/// on its day goes first when it has one (`order_spans`). The title is colored like layout 1's
 /// agenda (`open_item_color`: a priority's or a holiday's color for the whole band's text, otherwise the
 /// normal color with the time muted), gray once the item is over (struck through when a done task); other
 /// months look the same (the grid lines between months already set them apart)
@@ -568,6 +569,7 @@ fn bar_line(item: &Item, time: bool, lane: usize, app: &App) -> Line<'static> {
     let theme = &app.theme;
     let (color, time_color) = item_colors(item, app);
     let mut spans = vec![Span::raw(" ")];
+    spans.extend(super::order_spans(item, color));
     if let Some(at) = item.time.filter(|_| time) {
         spans.push(Span::styled(
             format!("{} ", at.strftime("%H:%M")),
@@ -736,7 +738,8 @@ fn item_colors(item: &Item, app: &App) -> (Color, Color) {
 }
 
 /// One item in a cell: 「 14:00 標題」 (time only if it has one; not for an in-progress item, whose 🚧
-/// would leave no room for the title in a narrow cell: the day popup shows its time)
+/// would leave no room for the title in a narrow cell: the day popup shows its time), after the number of
+/// its place on its day when it has one (`order_spans`): 「  1  14:00 標題」
 ///
 /// Same as layout 1's agenda: items not over yet are in the normal text color with the time muted, an
 /// item with a priority or a holiday all in that color (`open_item_color`); items that are over are gray
@@ -744,6 +747,7 @@ fn item_colors(item: &Item, app: &App) -> (Color, Color) {
 fn item_line(item: &Item, app: &App) -> Line<'static> {
     let (color, time_color) = item_colors(item, app);
     let mut spans = vec![Span::styled(" ", Style::new().fg(color))];
+    spans.extend(super::order_spans(item, color));
     if let Some(time) = item.time.filter(|_| !item.in_progress) {
         spans.push(Span::styled(
             format!("{} ", time.strftime("%H:%M")),

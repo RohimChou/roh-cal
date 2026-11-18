@@ -3,6 +3,7 @@ All notable changes to roh-cal are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 ### Added
+- Your own order within a day: `order:N` in an item's line (task file spec v0.9) is its place on its day; the agenda, the month grid, the week view and the day popup list a day's numbered items first, smallest number first, each with its number as a badge in front of its time and title
 - Short names: `short:name` in a heading (`## 2026 payments API rewrite short:API`, task file spec v0.8) gives that calendar a short name; the agenda and the week view write it, grayed, in front of that calendar's items (a column as wide as the widest one listed, at most 8 cells), so a line says which project it is for; the day popup, when not grouped by calendar, writes it at the right end instead of the outermost calendar; the calendar editor lists it and its hint row says how to write it
 - Detail box: `v` on an item (or a right-click on it) shows its title, when it is, its fields and its body in a box in the middle of the screen (`j` `k` or the wheel scroll, `e` edits, `o` opens your editor on the item's line to write its body, a click outside closes it); the day popup's key hints say `v details`
 - Body: the lines indented under an item that are not items themselves are its notes (task file spec v0.7); the agenda, the day popup, the week view and the tasks page put a gray `»` after the title of an item with a body

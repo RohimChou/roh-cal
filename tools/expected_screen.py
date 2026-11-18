@@ -307,6 +307,25 @@ def fields_of(words):
     return out
 
 
+def order_of(words):
+    """An item's place on its day (spec rule 7b): the number of its first `order:` field, None without one or
+    when that one is not a whole number"""
+    orders = [value for key, value in fields_of(words) if key == "order"]
+    return int(orders[0]) if orders and re.fullmatch(r"[0-9]+", orders[0]) else None
+
+
+def order_mark(order):
+    """What the calendar views write in front of the time and title of an item with a place on its day: its
+    number with a blank cell on each side (a badge, drawn in reverse video: colors are not checked here) and
+    a space; "" without one"""
+    return "" if order is None else f" {order}  "
+
+
+def order_key(index):
+    """Sorts a day's items with a place on their day first, smallest number first (index = the item's line index)"""
+    return (ORDER[index] is None, ORDER[index] or 0)
+
+
 def after_title(words, body):
     """What the lists put after an item's title (not the month grid): ` [owner]` for the first `owner` field,
     then ` »` when the item has a body"""
@@ -344,6 +363,7 @@ def with_body(text):
 AFTER = {}  # line index → what follows the item's title in the agenda, the week view (`read_items`)
 MARKERS = {}  # line index → what the item's line starts with in the day popup and the week view (`read_items`)
 SHORT = {}  # line index → the short name of the item's calendar, "" without one (`read_items`)
+ORDER = {}  # line index → the item's place on its day (`order:N`), None without one (`read_items`)
 
 
 def read_items(text, hidden):
@@ -366,6 +386,7 @@ def read_items(text, hidden):
             MARKERS[i] = "∙ " if check is None else (BOX_ON if check.group(1) in "xX" else BOX_OFF)
             AFTER[i] = after_title(m.group(1).split(), i in body)
             SHORT[i] = shorts[i + 1]
+            ORDER[i] = order_of(m.group(1).split())
             items.append((datetime.date.fromisoformat(m.group(2)), m.group(4), title, i, end, in_progress))
     # By date, time (items without a time first), then file order
     items.sort(key=lambda it: (it[0], it[1] is not None, it[1] or "", it[3]))
@@ -375,7 +396,8 @@ def read_items(text, hidden):
 def agenda_entries(items):
     """Each line of the agenda: (day it is listed on, whether it carries over from the previous month, the item).
     An item that crosses months gets one line in every month it touches; in the later months it is listed on
-    the 1st, first in that day (after the day's in-progress items, which always come first)"""
+    the 1st, first in that day (after the day's in-progress items, which always come first). On a day, the
+    items with a place on it (`order:N`) come before all of those, smallest number first"""
     entries = []
     for it in items:
         entries.append((it[0], False, it))
@@ -387,7 +409,7 @@ def agenda_entries(items):
                 if first_day > it[4]:
                     break
                 entries.append((first_day, True, it))
-    entries.sort(key=lambda e: (e[0], not e[2][5], not e[1], e[2][1] is not None, e[2][1] or "", e[2][3]))
+    entries.sort(key=lambda e: (e[0], order_key(e[2][3]), not e[2][5], not e[1], e[2][1] is not None, e[2][1] or "", e[2][3]))
     return entries
 
 
@@ -501,7 +523,7 @@ def screen(lang, w, h, selected, first, skip, items, groups):
     def item_text(e):
         _, time, title, index, _, _ = e[2]
         d = range_text(e[2])
-        rest = (time + " " if time else "") + title + AFTER[index]
+        rest = order_mark(ORDER[index]) + (time + " " if time else "") + title + AFTER[index]
         # The short-name column: as wide as the widest short name among the items listed in the same month
         month = [SHORT[other[2][3]] for other in entries if (other[0].year, other[0].month) == (e[0].year, e[0].month)]
         # The chosen item (CHOSEN) only gets a background, which these text rows do not show
@@ -720,9 +742,10 @@ def month_screen(lang, w, h, selected, top, items, groups):
             for r, label in enumerate(labels[:max(wh - 1, 0)]):
                 c.put(0, week_y(i) + 1 + r, " " + rjust(label, 3), 5)
         week_cells = []  # the lines of each of this row's 7 cells
-        # Items on each day of the row (a multi-day item on each of its days): in-progress ones first, then
+        # Items on each day of the row (a multi-day item on each of its days): the ones with a place on the day
+        # (`order:N`) first, then in-progress ones, then
         # by start day and time (items are already sorted that way; sorted() keeps that order among equals)
-        day_items = [sorted((it for it in items if it[0] <= d <= (it[4] or it[0])), key=lambda it: not it[5])
+        day_items = [sorted((it for it in items if it[0] <= d <= (it[4] or it[0])), key=lambda it: (order_key(it[3]), not it[5]))
                      for d in days]
         # Multi-day items get one line each for the whole row: [item, line, first column, last column];
         # going from the first day, the first one met gets the topmost line that is free on all its days
@@ -771,9 +794,9 @@ def month_screen(lang, w, h, selected, top, items, groups):
                 cell = [first]
                 for s in slots[k][:shown]:
                     if s and s[0] == "item":
-                        _, time, title, _, _, in_progress = s[1]
+                        _, time, title, index, _, in_progress = s[1]
                         # An in-progress item's time is left out: its 🚧 already takes most of the cell
-                        cell.append(" " + (time + " " if time and not in_progress else "") + title)
+                        cell.append(" " + order_mark(ORDER[index]) + (time + " " if time and not in_progress else "") + title)
                     else:
                         cell.append("")
                 if shown < len(slots[k]):
@@ -782,8 +805,8 @@ def month_screen(lang, w, h, selected, top, items, groups):
                     # The selected day's chosen item (CHOSEN) is one of those: its line instead of +N
                     pick = listed[CHOSEN] if CHOSEN is not None and d == selected else None
                     if pick is not None and pick in hidden:
-                        _, time, title, _, _, in_progress = pick
-                        cell.append(" " + (time + " " if time and not in_progress else "") + title)
+                        _, time, title, index, _, in_progress = pick
+                        cell.append(" " + order_mark(ORDER[index]) + (time + " " if time and not in_progress else "") + title)
                     else:
                         cell.append(f" +{len(hidden)}")
             week_cells.append(cell)
@@ -815,9 +838,9 @@ def month_screen(lang, w, h, selected, top, items, groups):
                 x, y = xs[run + 1], week_y(i) + 1 + lane
                 band = xs[k + 1] + widths[k + 1] - x
                 c.put(x, y, " " * band)
-                _, time, title, _, _, _ = it
+                _, time, title, index, _, _ = it
                 starts = run == first_k and it[0] == days[run]
-                c.put(x, y, " " + (time + " " if time and starts else "") + title, band)
+                c.put(x, y, " " + order_mark(ORDER[index]) + (time + " " if time and starts else "") + title, band)
                 k += 1
     # Without grid lines: only a month's edge, drawn over the cells: the vertical stretch between the last
     # day and the 1st in the first column of the 1st's cell, the horizontal ones on the row between the
@@ -906,8 +929,9 @@ def week_screen(lang, w, h, first, selected, items, groups):
         put(x, y + bh - 1, "╰" + "─" * iw + "╯")
         if ih <= 0:
             continue
-        # In-progress items first, then by start day and time (sorted() keeps the file's order among equals)
-        on_day = sorted((it for it in items if it[0] <= day <= (it[4] or it[0])), key=lambda it: not it[5])
+        # The items with a place on the day (`order:N`) first, then in-progress ones, then by start day and
+        # time (sorted() keeps the file's order among equals)
+        on_day = sorted((it for it in items if it[0] <= day <= (it[4] or it[0])), key=lambda it: (order_key(it[3]), not it[5]))
         n = len(on_day)
         # The selected day's items have the keyboard (CHOSEN): its box starts at item CELL_TOP; a note line on
         # top when scrolled, one at the bottom when the rest still does not fit (none with under 3 lines)
@@ -929,7 +953,8 @@ def week_screen(lang, w, h, first, selected, items, groups):
         for r, it in enumerate(listed):
             # The short-name column: as wide as the widest short name among that day's items
             short = short_cells([SHORT[other[3]] for other in on_day], it[3])
-            line = " " + MARKERS[it[3]] + short + (range_text(it) + " " if it[4] else "") + (it[1] + " " if it[1] else "") + it[2] + AFTER[it[3]]
+            line = (" " + MARKERS[it[3]] + short + (range_text(it) + " " if it[4] else "") + order_mark(ORDER[it[3]])
+                    + (it[1] + " " if it[1] else "") + it[2] + AFTER[it[3]])
             put(x + 1, y + 1 + r + above, cut(line, iw - 1))
         if below:
             rest = n - top - len(listed)

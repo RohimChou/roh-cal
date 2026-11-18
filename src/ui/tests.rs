@@ -6079,3 +6079,202 @@ fn short_names_are_gray_and_the_month_grid_leaves_them_out() {
             .any(|row| row.contains("🎂") || row.contains("│ API"))
     );
 }
+
+const ORDER_TASKS: &str = include_str!("../../testdata/order.md");
+
+/// An app with `testdata/order.md` (items with `order:N`, their place on their day) and 10/17 selected
+fn order_app(lang: Lang) -> App {
+    let mut app = App::new(lang, date(2026, 10, 17), Vec::new());
+    app.set_items(crate::tasks::parse(ORDER_TASKS));
+    app
+}
+
+#[test]
+fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
+    // 10/17: the items with `order:` first, smallest first, each with its number before its time and
+    // title (a blank cell on each side: a badge): 1 (in progress), 2, 3 (done), 10, 11; then the rest
+    // as usual (in progress, no time, by time). 10/19 has its own 1 and 2
+    let mut app = order_app(Lang::En);
+    assert_eq!(
+        text_rows(draw_app(&mut app, 80, 24).backend().buffer()),
+        [
+            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
+            "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda            Sat Oct 17, 2026 │",
+            "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "│   Oct 40 │                  1   2   3  ││ 10/17  1  🚧 Write the report      │",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/17  2  14:00 Ship the fix       │",
+            "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17  3  Reply to Amy             │",
+            "│       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24  ││ 10/17  10  20:00 Call mom          │",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17  11  Buy milk                │",
+            "│          │                             ││ 10/17 🚧 Read                      │",
+            "│          │                             ││ 10/17 08:30 Standup                │",
+            "│          │                             ││ 10/17 09:00 Review PRs             │",
+            "│          │                             ││ 10/19  1  10:00 Plan the sprint    │",
+            "│          │                             ││ 10/19~21  2  Offsite               │",
+            "│          │                             ││ 10/19 07:00 Run                    │",
+            "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
+            "│       46 │  8   9  10  11  12  13  14  ││                                    │",
+            "│       47 │ 15  16  17  18  19  20  21  ││                                    │",
+            "│       48 │ 22  23  24  25  26  27  28  ││                                    │",
+            "│       49 │ 29  30                      ││                                    │",
+            "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "╰────────────────────────────────────────╯╰────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_month_grid_lists_a_days_numbered_items_first_with_their_number() {
+    // 10/17's cell: number 1 and 2 on its two lines, the other 6 behind `+6`; 10/19: the multi-day bar
+    // (number 2) keeps the first line, then number 1, then the item without one
+    let mut app = order_app(Lang::En);
+    app.view = View::Month;
+    assert_eq!(
+        text_rows(draw_app(&mut app, 100, 31).backend().buffer()),
+        [
+            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "╭──────────────────────────────────────── Sat Oct 17, 2026 ────────────────────────────────────────╮",
+            "│  Wk   Su            Mo            Tu           We           Th           Fr           Sa         │",
+            "├─────┬─────────────┬─────────────┬────────────┬────────────┬────────────┬────────────┬────────────┤",
+            "│  40 │ 27          │ 28          │ 29         │ 30         │ 1 Oct      │ 2          │ 3          │",
+            "│ Oct │             │             │            │            │            │            │            │",
+            "│     │             │             │            │            │            │            │            │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  41 │ 4           │ 5           │ 6          │ 7          │ 8          │ 9          │ 10         │",
+            "│     │             │             │            │            │            │            │            │",
+            "│     │             │             │            │            │            │            │            │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  42 │ 11          │ 12          │ 13         │ 14         │ 15         │ 16         │ 17         │",
+            "│     │             │             │            │            │            │            │  1  🚧 Writ│",
+            "│     │             │             │            │            │            │            │ +7         │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  43 │ 18          │ 19          │ 20         │ 21         │ 22         │ 23         │ 24         │",
+            "│     │             │  2  Offsite                           │            │            │            │",
+            "│     │             │ +2          │            │            │            │            │            │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  44 │ 25          │ 26          │ 27         │ 28         │ 29         │ 30         │ 31         │",
+            "│     │             │             │            │            │            │            │            │",
+            "│     │             │             │            │            │            │            │            │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  45 │ 1 Nov       │ 2           │ 3          │ 4          │ 5          │ 6          │ 7          │",
+            "│ Nov │             │             │            │            │            │            │            │",
+            "│     │             │             │            │            │            │            │            │",
+            "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
+            "│  46 │ 8           │ 9           │ 10         │ 11         │ 12         │ 13         │ 14         │",
+            "╰─────┴─────────────┴─────────────┴────────────┴────────────┴────────────┴────────────┴────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_week_view_lists_a_days_numbered_items_first_with_their_number() {
+    // Each box: the numbered items first, the number after the check box (and a multi-day item's dates)
+    let mut app = order_app(Lang::En);
+    app.view = View::Week;
+    assert_eq!(
+        text_rows(draw_app(&mut app, 80, 41).backend().buffer()),
+        [
+            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "╭─ Sat 10/17 today ────────────────────╮╭─ Sun 10/18 ──────────────────────────╮",
+            "│ ◌\u{a0} 1  🚧 Write the report            ││                                      │",
+            "│ ◌\u{a0} 2  14:00 Ship the fix             ││                                      │",
+            "│ ✓\u{a0} 3  Reply to Amy                   ││                                      │",
+            "│ ◌\u{a0} 10  20:00 Call mom                ││                                      │",
+            "│ ◌\u{a0} 11  Buy milk                      ││                                      │",
+            "│ ◌\u{a0}🚧 Read                            ││                                      │",
+            "│ ∙ 08:30 Standup                      ││                                      │",
+            "│ ◌\u{a0}09:00 Review PRs                   ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Mon 10/19 ──────────────────────────╮╭─ Tue 10/20 ──────────────────────────╮",
+            "│ ◌\u{a0} 1  10:00 Plan the sprint          ││ ∙ 10/19~21  2  Offsite               │",
+            "│ ∙ 10/19~21  2  Offsite               ││                                      │",
+            "│ ◌\u{a0}07:00 Run                          ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Wed 10/21 ──────────────────────────╮╭─ Thu 10/22 ──────────────────────────╮",
+            "│ ∙ 10/19~21  2  Offsite               ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            "╭─ Fri 10/23 ──────────────────────────╮╭──────────────────────────────────────╮",
+            "│                                      ││  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa│",
+            "│                                      ││   Oct 42 │ 11  12  13  14  15  16 [17│",
+            "│                                      ││       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24│",
+            "│                                      ││       44 │ 25  26  27  28  29  30  31│",
+            "│                                      ││   Nov 45 │  1   2   3   4   5   6   7│",
+            "│                                      ││       46 │  8   9  10  11  12  13  14│",
+            "│                                      ││       47 │ 15  16  17  18  19  20  21│",
+            "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_day_popup_lists_a_days_numbered_items_first_with_their_number() {
+    // 10/17, grouped by calendar: inside each calendar the numbered items first (Work: 1, 2, 3; Personal:
+    // 10, 11), the number right after the check box; then the rest as usual
+    let mut app = order_app(Lang::En);
+    app.view = View::Month;
+    app.screen = Rect::new(0, 0, 80, 30);
+    app.focus = Focus::Day;
+    let terminal = draw_app(&mut app, 80, 30);
+    let buffer = terminal.backend().buffer();
+    let area = day_area(&app);
+    let rows = area_rows(buffer, area);
+    let items: Vec<&str> = rows[2..rows.len() - 2]
+        .iter()
+        .map(|row| row.trim_matches(|c| c == '│' || c == ' '))
+        .collect();
+    assert_eq!(
+        items,
+        [
+            "Work",
+            "◌\u{a0} 1  🚧 Write the report",
+            "◌\u{a0} 2  14:00 Ship the fix",
+            "✓\u{a0} 3  Reply to Amy",
+            "∙ 08:30 Standup",
+            "◌\u{a0}09:00 Review PRs",
+            "Personal",
+            "◌\u{a0} 10  20:00 Call mom",
+            "◌\u{a0} 11  Buy milk",
+            "◌\u{a0}🚧 Read",
+        ]
+    );
+    // The number is a badge: reverse video and bold from the blank cell before it to the one after it, in
+    // the item's own color (a priority's, gray once done), never crossed out; the space after the badge and
+    // the title are not reversed
+    let theme = Theme::default();
+    let cell = |text: &str, offset: u16| {
+        let y = rows.iter().position(|row| row.contains(text)).expect(text);
+        let x = Span::raw(&rows[y][..rows[y].find(text).expect(text)]).width();
+        &buffer[(
+            area.x + u16::try_from(x).unwrap() + offset,
+            area.y + u16::try_from(y).unwrap(),
+        )]
+    };
+    let badge = Modifier::REVERSED | Modifier::BOLD;
+    for offset in 0..4 {
+        assert_eq!(cell(" 11  Buy", offset).modifier, badge, "{offset}");
+        assert_eq!(cell(" 11  Buy", offset).fg, theme.text);
+    }
+    assert_eq!(cell(" 11  Buy", 4).modifier, Modifier::empty());
+    assert_eq!(cell("Buy milk", 0).modifier, Modifier::empty());
+    assert_eq!(cell(" 2  14:00", 1).fg, theme.priority_medium);
+    assert_eq!(cell(" 3  Reply", 1).fg, theme.muted);
+    assert_eq!(cell(" 3  Reply", 1).modifier, badge);
+    assert!(cell("Reply", 0).modifier.contains(Modifier::CROSSED_OUT));
+}

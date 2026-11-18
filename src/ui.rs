@@ -187,6 +187,22 @@ fn title_span(item: &Item, color: Color, app: &App) -> Span<'static> {
     }
 }
 
+/// The number of an item's place on its day (`order:N`, see `Item::order`) as the calendar views write it
+/// in front of the item's time and title: a badge, the number with a blank cell on each side in reverse
+/// video (a block in `color`, the item's own, with the number cut out of it; bold), then a space, e.g.
+/// 「 1  」; nothing for an item without a number. Plain digits on purpose: the keycap emoji (`1️⃣`: a digit,
+/// U+FE0F and U+20E3) end up a cell off in some terminals. The month grid's cells write it too; the tasks
+/// page (file order) and the detail box (which lists the field) do not
+fn order_spans(item: &Item, color: Color) -> Vec<Span<'static>> {
+    let Some(order) = item.order() else {
+        return Vec::new();
+    };
+    let badge = Style::new()
+        .fg(color)
+        .add_modifier(Modifier::REVERSED | Modifier::BOLD);
+    vec![Span::styled(format!(" {order} "), badge), Span::raw(" ")]
+}
+
 /// What follows an item's title in the lists (the agenda, the day popup, the week view, the tasks page),
 /// in `muted` and never crossed out: ` [Sam]` for its owner (the first `owner:` field), then ` »` when it
 /// has a body (notes under it, see `Item::body`). Each list puts it at the end of its own line; the month

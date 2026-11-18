@@ -160,7 +160,8 @@ fn tag_span(item: &Item, app: &App) -> Option<Span<'static>> {
 }
 
 /// One item's line before wrapping: its `item_marker` (colored like the time), its dates only when it spans
-/// several days, its time, then its title, e.g. 「 ◌ 17:30 Buy groceries」, 「 ∙ 10/16~18 Parents in town」.
+/// several days, the number of its place on the day when it has one, its time, then its title, e.g.
+/// 「 ◌ 17:30 Buy groceries」, 「 ∙ 10/16~18 Parents in town」, 「 ◌  1  17:30 Buy groceries」.
 /// With a short-name `column` (its width, see `short_column`; 0 = none): its calendar's short name right
 /// after the marker, e.g. 「 ◌ API  17:30 Fix the login bug」
 pub(super) fn popup_line(item: &Item, app: &App, column: usize) -> Line<'static> {
@@ -190,7 +191,7 @@ fn item_lines(item: &Item, app: &App, width: u16) -> (Vec<Line<'static>>, Vec<Ve
     let (indent, tag) = indent_and_tag(item, app);
     let mut spans = popup_line(item, app, 0).spans;
     spans.insert(0, Span::raw(" ".repeat(indent)));
-    // The last span is the title, the ones before it the indent, dates (and time)
+    // The last span is the title, the ones before it the indent, dates (the order number and the time)
     let title = spans.pop().into_iter().collect::<Vec<_>>();
     let prefix_width = Line::from(spans.clone()).width();
     let tag_width = tag.as_ref().map_or(0, Span::width);

@@ -18,7 +18,7 @@ Your tasks live in one Markdown file that you can edit in any editor (Obsidian i
 
 ## Features
 - **Four views**: a calendar with the agenda next to it, a six-week month grid with each day's items in its cell, a tasks page with the whole file as a tree, and a week view with seven days in big boxes, one line per item
-- **Plain text**: tasks (`- [ ]`, in progress `- [/]`) and events, dates, times, multi-day ranges, priorities (`!` `!!` `!!!`), `key:value` fields (`owner:Sam`), subtasks, `#` headings as calendars; mistakes such as `@2026-13-01` are pointed out instead of silently dropped
+- **Plain text**: tasks (`- [ ]`, in progress `- [/]`) and events, dates, times, multi-day ranges, priorities (`!` `!!` `!!!`), `key:value` fields (`owner:Sam`), your own order within a day (`order:1`), subtasks, `#` headings as calendars; mistakes such as `@2026-13-01` are pointed out instead of silently dropped
 - **Edit in place**: check off, add, edit, reschedule (the calendar is the date picker), delete, indent and reorder, and undo the last 50 writes
 - **Safe writes**: only the changed lines are rewritten, through a temp file; if the file changed elsewhere since roh-cal read it, roh-cal reloads instead of overwriting
 - **Live reload**: edit the task file in another editor and every view updates within a second
@@ -82,6 +82,8 @@ The full format is in [docs/task-file-format.md](docs/task-file-format.md).
 | `3` | Tasks page: the whole task file by calendar, undated items too, subtasks as a tree; events already past are left out (one with an open task under it stays, grayed out); a long title wraps onto the next lines; the bottom line shows the chosen line as written in the file, and lines with a format mistake are red and underlined |
 
 In the agenda, the day popup, the week view and the tasks page, an item with an `owner:` field shows it after its title, grayed, and an item with notes under it (its body) a `»`: `Build the refund API [Sam] »` (the month grid's cells are too narrow).
+
+An item with an `order:N` field (`- [ ] Ship the fix order:1 @2026-10-14`) has a place on its day: the calendar views (agenda, month grid, week view, day popup) list a day's numbered items first, smallest number first, each with its number as a badge in front of its time and title, then the rest as usual. Each day has its own 1, 2, 3.
 
 A calendar can have a short name: write `short:name` in its heading (`## 2026 payments API rewrite short:API`). The day popup, when not grouped by calendar, writes it at the right end of the line instead of the outermost calendar. The agenda and the week view write it, grayed, in front of the titles of that calendar's items, in a column as wide as the widest one listed (at most 8 cells), so a line says which project it belongs to: `◌ API  Fix the login bug`. Calendars without one leave the column blank; with no short names at all there is no column.
 
