@@ -316,9 +316,8 @@ def order_of(words):
 
 def order_mark(order):
     """What the calendar views write in front of the time and title of an item with a place on its day: its
-    number with a blank cell on each side (a badge, drawn in reverse video: colors are not checked here) and
-    a space; "" without one"""
-    return "" if order is None else f" {order}  "
+    number (a badge, drawn in reverse video: colors are not checked here) and a space; "" without one"""
+    return "" if order is None else f"{order} "
 
 
 def order_key(index):

@@ -6095,7 +6095,7 @@ fn order_app(lang: Lang) -> App {
 #[test]
 fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
     // 10/17: the items with `order:` first, smallest first, each with its number before its time and
-    // title (a blank cell on each side: a badge): 1 (in progress), 2, 3 (done), 10, 11; then the rest
+    // title (in reverse video: a badge): 1 (in progress), 2, 3 (done), 10, 11; then the rest
     // as usual (in progress, no time, by time). 10/19 has its own 1 and 2
     let mut app = order_app(Lang::En);
     assert_eq!(
@@ -6105,16 +6105,16 @@ fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
             "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda            Sat Oct 17, 2026 │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
-            "│   Oct 40 │                  1   2   3  ││ 10/17  1  🚧 Write the report      │",
-            "│       41 │  4   5   6   7   8   9  10  ││ 10/17  2  14:00 Ship the fix       │",
-            "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17  3  Reply to Amy             │",
-            "│       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24  ││ 10/17  10  20:00 Call mom          │",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17  11  Buy milk                │",
+            "│   Oct 40 │                  1   2   3  ││ 10/17 1 🚧 Write the report        │",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/17 2 14:00 Ship the fix         │",
+            "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17 3 Reply to Amy               │",
+            "│       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24  ││ 10/17 10 20:00 Call mom            │",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 11 Buy milk                  │",
             "│          │                             ││ 10/17 🚧 Read                      │",
             "│          │                             ││ 10/17 08:30 Standup                │",
             "│          │                             ││ 10/17 09:00 Review PRs             │",
-            "│          │                             ││ 10/19  1  10:00 Plan the sprint    │",
-            "│          │                             ││ 10/19~21  2  Offsite               │",
+            "│          │                             ││ 10/19 1 10:00 Plan the sprint      │",
+            "│          │                             ││ 10/19~21 2 Offsite                 │",
             "│          │                             ││ 10/19 07:00 Run                    │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
             "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
@@ -6151,11 +6151,11 @@ fn the_month_grid_lists_a_days_numbered_items_first_with_their_number() {
             "│     │             │             │            │            │            │            │            │",
             "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
             "│  42 │ 11          │ 12          │ 13         │ 14         │ 15         │ 16         │ 17         │",
-            "│     │             │             │            │            │            │            │  1  🚧 Writ│",
+            "│     │             │             │            │            │            │            │ 1 🚧 Write │",
             "│     │             │             │            │            │            │            │ +7         │",
             "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
             "│  43 │ 18          │ 19          │ 20         │ 21         │ 22         │ 23         │ 24         │",
-            "│     │             │  2  Offsite                           │            │            │            │",
+            "│     │             │ 2 Offsite                             │            │            │            │",
             "│     │             │ +2          │            │            │            │            │            │",
             "├─────┼─────────────┼─────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤",
             "│  44 │ 25          │ 26          │ 27         │ 28         │ 29         │ 30         │ 31         │",
@@ -6183,18 +6183,18 @@ fn the_week_view_lists_a_days_numbered_items_first_with_their_number() {
         [
             "   1 calendar   2 month   3 tasks ┃ 4 week",
             "╭─ Sat 10/17 today ────────────────────╮╭─ Sun 10/18 ──────────────────────────╮",
-            "│ ◌\u{a0} 1  🚧 Write the report            ││                                      │",
-            "│ ◌\u{a0} 2  14:00 Ship the fix             ││                                      │",
-            "│ ✓\u{a0} 3  Reply to Amy                   ││                                      │",
-            "│ ◌\u{a0} 10  20:00 Call mom                ││                                      │",
-            "│ ◌\u{a0} 11  Buy milk                      ││                                      │",
+            "│ ◌\u{a0}1 🚧 Write the report              ││                                      │",
+            "│ ◌\u{a0}2 14:00 Ship the fix               ││                                      │",
+            "│ ✓\u{a0}3 Reply to Amy                     ││                                      │",
+            "│ ◌\u{a0}10 20:00 Call mom                  ││                                      │",
+            "│ ◌\u{a0}11 Buy milk                        ││                                      │",
             "│ ◌\u{a0}🚧 Read                            ││                                      │",
             "│ ∙ 08:30 Standup                      ││                                      │",
             "│ ◌\u{a0}09:00 Review PRs                   ││                                      │",
             "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
             "╭─ Mon 10/19 ──────────────────────────╮╭─ Tue 10/20 ──────────────────────────╮",
-            "│ ◌\u{a0} 1  10:00 Plan the sprint          ││ ∙ 10/19~21  2  Offsite               │",
-            "│ ∙ 10/19~21  2  Offsite               ││                                      │",
+            "│ ◌\u{a0}1 10:00 Plan the sprint            ││ ∙ 10/19~21 2 Offsite                 │",
+            "│ ∙ 10/19~21 2 Offsite                 ││                                      │",
             "│ ◌\u{a0}07:00 Run                          ││                                      │",
             "│                                      ││                                      │",
             "│                                      ││                                      │",
@@ -6203,7 +6203,7 @@ fn the_week_view_lists_a_days_numbered_items_first_with_their_number() {
             "│                                      ││                                      │",
             "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
             "╭─ Wed 10/21 ──────────────────────────╮╭─ Thu 10/22 ──────────────────────────╮",
-            "│ ∙ 10/19~21  2  Offsite               ││                                      │",
+            "│ ∙ 10/19~21 2 Offsite                 ││                                      │",
             "│                                      ││                                      │",
             "│                                      ││                                      │",
             "│                                      ││                                      │",
@@ -6246,20 +6246,19 @@ fn the_day_popup_lists_a_days_numbered_items_first_with_their_number() {
         items,
         [
             "Work",
-            "◌\u{a0} 1  🚧 Write the report",
-            "◌\u{a0} 2  14:00 Ship the fix",
-            "✓\u{a0} 3  Reply to Amy",
+            "◌\u{a0}1 🚧 Write the report",
+            "◌\u{a0}2 14:00 Ship the fix",
+            "✓\u{a0}3 Reply to Amy",
             "∙ 08:30 Standup",
             "◌\u{a0}09:00 Review PRs",
             "Personal",
-            "◌\u{a0} 10  20:00 Call mom",
-            "◌\u{a0} 11  Buy milk",
+            "◌\u{a0}10 20:00 Call mom",
+            "◌\u{a0}11 Buy milk",
             "◌\u{a0}🚧 Read",
         ]
     );
-    // The number is a badge: reverse video and bold from the blank cell before it to the one after it, in
-    // the item's own color (a priority's, gray once done), never crossed out; the space after the badge and
-    // the title are not reversed
+    // The number is a badge: its digits in reverse video and bold, in the item's own color (a priority's,
+    // gray once done), never crossed out; the space after it and the title are not reversed
     let theme = Theme::default();
     let cell = |text: &str, offset: u16| {
         let y = rows.iter().position(|row| row.contains(text)).expect(text);
@@ -6270,14 +6269,16 @@ fn the_day_popup_lists_a_days_numbered_items_first_with_their_number() {
         )]
     };
     let badge = Modifier::REVERSED | Modifier::BOLD;
-    for offset in 0..4 {
-        assert_eq!(cell(" 11  Buy", offset).modifier, badge, "{offset}");
-        assert_eq!(cell(" 11  Buy", offset).fg, theme.text);
+    for offset in 0..2 {
+        assert_eq!(cell("11 Buy", offset).modifier, badge, "{offset}");
+        assert_eq!(cell("11 Buy", offset).fg, theme.text);
     }
-    assert_eq!(cell(" 11  Buy", 4).modifier, Modifier::empty());
+    assert_eq!(cell("11 Buy", 2).modifier, Modifier::empty());
     assert_eq!(cell("Buy milk", 0).modifier, Modifier::empty());
-    assert_eq!(cell(" 2  14:00", 1).fg, theme.priority_medium);
-    assert_eq!(cell(" 3  Reply", 1).fg, theme.muted);
-    assert_eq!(cell(" 3  Reply", 1).modifier, badge);
+    assert_eq!(cell("2 14:00", 0).fg, theme.priority_medium);
+    assert_eq!(cell("2 14:00", 0).modifier, badge);
+    assert_eq!(cell("3 Reply", 0).fg, theme.muted);
+    assert_eq!(cell("3 Reply", 0).modifier, badge);
+    assert_eq!(cell("3 Reply", 1).modifier, Modifier::empty());
     assert!(cell("Reply", 0).modifier.contains(Modifier::CROSSED_OUT));
 }
