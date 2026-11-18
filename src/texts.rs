@@ -169,6 +169,10 @@ pub struct EditorWords {
     pub holiday: &'static str,
     /// The day a calendar was archived (`archived:<date>`): shown only for an archived one
     pub archived: &'static str,
+    /// A calendar's short name (`short:<name>`): shown only for a calendar that has one
+    pub short: &'static str,
+    /// What to type to give a calendar a short name: `short:name`
+    pub short_key: &'static str,
     /// The calendar a calendar is inside (`#name` picks another)
     pub inside: &'static str,
     /// What to type before part of a calendar's name: `#name`
@@ -259,6 +263,8 @@ const EN: Texts = Texts {
         kind: "Kind",
         holiday: "holiday calendar",
         archived: "Archived",
+        short: "Short name",
+        short_key: "short:name",
         inside: "Inside",
         name_key: "#name",
     },
@@ -543,6 +549,8 @@ const ZH_TW: Texts = Texts {
         kind: "類型",
         holiday: "假日日曆",
         archived: "封存",
+        short: "短名",
+        short_key: "short:名字",
         inside: "上層日曆",
         name_key: "#名字",
     },

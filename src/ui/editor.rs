@@ -311,6 +311,9 @@ fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
                     Span::styled(texts.date_title(day), text),
                 ));
             }
+            if let Some(short) = heading.as_ref().and_then(|heading| heading.short.clone()) {
+                fields.push((words.short.into(), Span::styled(short, text)));
+            }
             let inside = match parent.is_empty() {
                 true => texts.top_level.to_string(),
                 false => parent.join(" > "),
@@ -356,8 +359,8 @@ fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
 /// lower case), a `|` in the dimmer line color between two (like the bottom row), e.g.
 /// `語法：@2026-10-19 日期 | @10:00 時間 | ! !! !!! 優先度 | #名字 日曆`
 /// (today's date; `!` `!!` `!!!` each in its priority's color; `#` only when it can pick a calendar, not
-/// for a subtask). A calendar: `語法：type:holiday 假日日曆 | archived:2026-10-19 封存 | #名字 上層日曆`
-/// (today's date). Wrapped to `width` cells between the things, the next lines lined up under the first one
+/// for a subtask). A calendar:
+/// `語法：type:holiday 假日日曆 | archived:2026-10-19 封存 | short:名字 短名 | #名字 上層日曆` (today's date). Wrapped to `width` cells between the things, the next lines lined up under the first one
 fn hints(editor: &Editor, app: &App, width: u16) -> Vec<Line<'static>> {
     let theme = &app.theme;
     let words = &app.lang.texts().editor_words;
@@ -375,6 +378,7 @@ fn hints(editor: &Editor, app: &App, width: u16) -> Vec<Line<'static>> {
             vec![
                 thing("type:holiday".to_string(), words.holiday),
                 thing(format!("archived:{}", app.today), words.archived),
+                thing(words.short_key.to_string(), words.short),
             ]
         }
         Target::Edit { .. } | Target::Add(_) => {

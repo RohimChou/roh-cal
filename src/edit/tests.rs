@@ -81,6 +81,10 @@ fn archiving_a_calendar_tags_each_of_its_headings_and_bringing_it_back_takes_the
         ("## Q3   archived:2026-10-01  report", "## Q3  report"),
         ("# Q3 archived:2026-10-01 archived:2026-10-02", "# Q3"),
         ("# Q3 archived:yes archived:2026-10-01", "# Q3 archived:yes"),
+        (
+            "## Q3 report short:Q3 archived:2026-10-01",
+            "## Q3 report short:Q3",
+        ),
     ] {
         let text = format!("{heading}\n- a\n");
         let headings = tasks::parse(&text).headings;

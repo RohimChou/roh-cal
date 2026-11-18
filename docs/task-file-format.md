@@ -1,4 +1,4 @@
-# Task file format (spec v0.7)
+# Task file format (spec v0.8)
 One plain-text file, **one item per line**, written with Markdown list syntax; the lines indented deeper right below an item (that are not items themselves) are its notes, its **body**. An item with a checkbox is a **task** you check off; one without is an **event** (a meeting, a holiday, a release date) that is simply over once its day has passed. The file is meant to be hand-edited in any editor, diffed in git and searched with `grep`; roh-cal reads it and writes it back (see [Writing](#writing)).
 
 ```markdown
@@ -35,6 +35,7 @@ A longer example: [`testdata/tasks.md`](../testdata/tasks.md).
 | 4 | `# Name` (any heading level) | Starts a **group** (project, calendar); applies to the items below until the next heading. A heading with no items under it is still a group (an empty calendar). Groups **nest by heading level**: a heading is inside the nearest heading above it with fewer `#` (`# Payments API` → `## Refunds`). A group is its whole path: `Work > SFAP` and `Personal > SFAP` are two groups, while a heading that repeats the same path (`# Work` again further down) continues the same group. Hiding a group hides the groups inside it |
 | 4b | `type:holiday` anywhere in a heading | The group is a **holiday calendar**: the days of its items (every day of a multi-day item) are holidays, drawn like a weekend (a day off). The token is not part of the group's name. Write holidays as events (no box), e.g. `- Thanksgiving break @2026-11-26..2026-11-29` |
 | 4c | `archived:YYYY-MM-DD` anywhere in a heading | The group is **archived** since that day (a project that is over); so are the groups inside it. roh-cal lists archived groups in their own part at the bottom of the calendar list and starts them hidden; check one to see its items again. The token is not part of the group's name; without a valid date (`archived:yes`) it is plain text |
+| 4d | `short:name` anywhere in a heading | The group's **short name** (`## 2026 payments API rewrite short:API`): roh-cal's lists write it in front of the titles of the items right under that heading, so a line says which project it belongs to without the long name. One word (no spaces); roh-cal shows its first 8 cells (4 CJK characters). Only the first counts; a group with several headings needs it in one of them. Groups inside it do not get it. The token is not part of the group's name; `short:` with nothing after it is plain text |
 | 5 | An item indented deeper than the previous item | **Child** of that item (subtask) |
 | 6 | `!`, `!!` or `!!!` anywhere in an item, as a word of its own | **Priority**: low, medium, high; roh-cal colors the item by it (yellow, orange, red in the default theme) until it is done or over. Only the first counts, and it is removed from the displayed title; `!!!!` or a `!` stuck to a word (`Ship it!`) is plain text. Convention: put it before the date |
 | 7 | `key:value` anywhere in an item, as a word of its own | A **field**, e.g. `owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`. Any key counts (see [Fields](#fields)); an item can have several, and the same key more than once. Fields are not part of the displayed title; roh-cal's lists show the first `owner` after it (`[Sam]`). Convention: put them after the title, before the priority and the date |
@@ -53,7 +54,7 @@ Lines indented under an item are its body (rule 8), also kept byte-for-byte when
 | Indentation | Any amount of spaces or tabs (a tab counts as 4 spaces); deeper than the parent = child (a `- ` line) or body (any other line) |
 | Encoding | UTF-8; LF or CRLF, preserved on write |
 | Block id | An Obsidian block id at the very end of an item (`^refund-01`: `^` + letters, digits, `-`) is not part of the title; it stays in the file so links to the line keep working |
-| Fields | See [Fields](#fields). In a heading, only `type:holiday` (rule 4b) and `archived:YYYY-MM-DD` (rule 4c) mean something; other `key:value` words there are part of the name |
+| Fields | See [Fields](#fields). In a heading, only `type:holiday` (rule 4b), `archived:YYYY-MM-DD` (rule 4c) and `short:name` (rule 4d) mean something; other `key:value` words there are part of the name |
 
 ## Fields
 An item's line is split into words at whitespace; a word is a field (rule 7) only when all of these hold:
@@ -137,3 +138,4 @@ Planned to revisit:
 - v0.6 (2026-10-26): archived groups, `archived:YYYY-MM-DD` in a heading (rule 4c)
 - v0.7 (2026-11-18): `key:value` fields in an item's line (rule 7), any lowercase key; until now only the keys the spec defined were read
 - v0.7 (same day): the lines indented under an item are its body (rule 8)
+- v0.8 (2026-11-18): a group's short name, `short:name` in a heading (rule 4d)

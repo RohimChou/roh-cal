@@ -159,18 +159,22 @@ struct When {
 }
 
 /// A group heading, e.g. `# Payments API v2`, `# US holidays type:holiday`,
-/// `## Q3 report archived:2026-10-26`
+/// `## Q3 report archived:2026-10-26`, `## 2026 payments API rewrite short:API`
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heading {
     /// How many `#`: fewer `#` = a level up (`#` Work → `##` SFAP is a calendar inside Work)
     pub level: usize,
-    /// The heading text (without `type:holiday` and `archived:<date>`)
+    /// The heading text (without `type:holiday`, `archived:<date>` and `short:<name>`)
     pub name: String,
     /// Holiday calendar: the heading has `type:holiday`, so the days of the items under it are holidays
     pub holiday: bool,
     /// Archived calendar: the day it was archived, from `archived:<date>` in the heading, e.g.
     /// `archived:2026-10-26`; `None` = not archived
     pub archived: Option<Date>,
+    /// Its short name, from `short:<name>` in the heading (the first one), e.g. `API` for `short:API`: the
+    /// lists write it in front of its items' titles. A calendar with several headings has the first one
+    /// written in any of them; `None` = it has none
+    pub short: Option<String>,
     /// The names of the calendars it is inside, outermost first: the nearest heading above with fewer `#`,
     /// then that one's, and so on (empty for a top-level calendar). A calendar is its whole path
     /// (`parents` + `name`): `Work > SFAP` and `Personal > SFAP` are two calendars
@@ -325,6 +329,7 @@ pub fn parse(text: &str) -> Parsed {
             body: Vec::new(),
         });
     }
+    share_short_names(&mut parsed);
     parsed
 }
 
@@ -378,14 +383,17 @@ fn parse_heading(line: &str) -> Option<Heading> {
     }
     // Each `#` is 1 byte, so level can be used directly to slice the string
     let text = line[level..].strip_prefix(' ')?;
-    // `type:holiday` and `archived:<date>` are not part of the name; after removing them, join the remaining
-    // words with one space
+    // `type:holiday`, `archived:<date>` and `short:<name>` are not part of the name; after removing them,
+    // join the remaining words with one space
     let words: Vec<&str> = text.split_whitespace().collect();
     let holiday = words.contains(&HOLIDAY);
     let archived = words.iter().find_map(|word| archived_day(word));
+    let short = words.iter().find_map(|word| short_name(word));
     let name = words
         .into_iter()
-        .filter(|&word| word != HOLIDAY && archived_day(word).is_none())
+        .filter(|&word| {
+            word != HOLIDAY && archived_day(word).is_none() && short_name(word).is_none()
+        })
         .collect::<Vec<_>>()
         .join(" ");
     Some(Heading {
@@ -393,6 +401,7 @@ fn parse_heading(line: &str) -> Option<Heading> {
         name,
         holiday,
         archived,
+        short: short.map(str::to_string),
         parents: Vec::new(),
     })
 }
@@ -410,6 +419,51 @@ pub(crate) fn archived_day(word: &str) -> Option<Date> {
     word.strip_prefix(ARCHIVED)
         .filter(|day| looks_like_date(day))
         .and_then(|day| day.parse().ok())
+}
+
+/// The start of the word in a heading that gives its calendar a short name; the name follows
+pub(crate) const SHORT: &str = "short:";
+
+/// The short name a heading word gives its calendar: what follows `short:`, e.g. `short:API` → `API`;
+/// `short:` alone → `None` (it stays part of the name)
+pub(crate) fn short_name(word: &str) -> Option<&str> {
+    word.strip_prefix(SHORT).filter(|name| !name.is_empty())
+}
+
+/// A calendar with several headings has one short name, the first written in any of them: every heading of
+/// that calendar (and the items under it) gets it
+fn share_short_names(parsed: &mut Parsed) {
+    let path = |heading: &Heading| -> Vec<String> {
+        heading
+            .parents
+            .iter()
+            .chain([&heading.name])
+            .cloned()
+            .collect()
+    };
+    let mut names: Vec<(Vec<String>, String)> = Vec::new();
+    for line in &parsed.headings {
+        if let Some(short) = &line.heading.short
+            && !names.iter().any(|(other, _)| *other == path(&line.heading))
+        {
+            names.push((path(&line.heading), short.clone()));
+        }
+    }
+    if names.is_empty() {
+        return;
+    }
+    let headings = parsed.headings.iter_mut().map(|line| &mut line.heading);
+    let groups = parsed
+        .items
+        .iter_mut()
+        .filter_map(|item| item.group.as_mut());
+    for heading in headings.chain(groups) {
+        let own = path(heading);
+        heading.short = names
+            .iter()
+            .find(|(other, _)| *other == own)
+            .map(|(_, short)| short.clone());
+    }
 }
 
 /// What a task's box says (rule 1 of the spec)

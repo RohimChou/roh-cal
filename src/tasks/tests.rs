@@ -236,8 +236,8 @@ fn key_value_words_are_fields_not_title() {
 
 #[test]
 fn fields_are_only_read_in_items() {
-    // In a heading, `type:holiday` and `archived:<date>` work as before and other `key:value` words stay in
-    // the name
+    // In a heading, `type:holiday`, `archived:<date>` and `short:<name>` mean something and other `key:value`
+    // words stay in the name
     let parsed = parse("# Work owner:Sam\n- [ ] Fix x");
     assert_eq!(parsed.headings[0].heading.name, "Work owner:Sam");
     assert!(parsed.items[0].fields.is_empty());
@@ -512,6 +512,7 @@ fn rule4_headings_set_the_group_and_keep_their_level() {
             name: name.into(),
             holiday: false,
             archived: None,
+            short: None,
             parents: parents.iter().map(|&parent| parent.into()).collect(),
         })
     };
@@ -578,6 +579,68 @@ fn rule4c_archived_and_a_date_archives_a_calendar() {
         assert_eq!(heading.archived, None, "{text}");
         assert_eq!(heading.name, text["# ".len()..], "{text}");
     }
+}
+
+#[test]
+fn rule4d_short_and_a_name_gives_a_calendar_a_short_name() {
+    // `short:<name>` can go anywhere, also next to the other heading words, and is not part of the name
+    let group = |text: &str| parse(text).items[0].group.clone().expect("has a heading");
+    let heading = group("## 2026 payments API rewrite short:API\n- a");
+    assert_eq!(
+        (heading.name.as_str(), heading.short.as_deref()),
+        ("2026 payments API rewrite", Some("API"))
+    );
+    let heading = group("# short:假日 US holidays type:holiday archived:2026-10-26\n- a");
+    assert_eq!(
+        (heading.name.as_str(), heading.holiday, heading.short),
+        ("US holidays", true, Some("假日".to_string()))
+    );
+    assert_eq!(heading.archived, Some(date(2026, 10, 26)));
+    // The first one counts; the others are not part of the name either
+    let heading = group("# Work short:W short:Job\n- a");
+    assert_eq!(
+        (heading.name.as_str(), heading.short.as_deref()),
+        ("Work", Some("W"))
+    );
+    // Nothing after the colon, upper case, a blank after the colon: part of the name, no short name
+    for text in ["# Work short:", "# Work Short:W", "# Work short: W"] {
+        let heading = group(&format!("{text}\n- a"));
+        assert_eq!(heading.short, None, "{text}");
+        assert_eq!(heading.name, text["# ".len()..], "{text}");
+    }
+    // No `short:` at all: none
+    assert_eq!(group("# Work\n- a").short, None);
+}
+
+#[test]
+fn a_calendar_with_several_headings_has_one_short_name() {
+    // `# Work` twice: the short name written in the second one counts for the items under the first too;
+    // `Personal > Work` is another calendar and has none; a calendar inside does not get its parent's
+    let parsed = parse(
+        "# Work\n- a\n## API\n- b\n# Personal\n## Work\n- c\n# Work short:W short:X\n- d\n# Work short:Job\n- e\n",
+    );
+    let shorts: Vec<_> = parsed
+        .items
+        .iter()
+        .map(|item| item.group.as_ref().and_then(|group| group.short.as_deref()))
+        .collect();
+    assert_eq!(shorts, [Some("W"), None, None, Some("W"), Some("W")]);
+    let headings: Vec<_> = parsed
+        .headings
+        .iter()
+        .map(|line| (line.heading.name.as_str(), line.heading.short.as_deref()))
+        .collect();
+    assert_eq!(
+        headings,
+        [
+            ("Work", Some("W")),
+            ("API", None),
+            ("Personal", None),
+            ("Work", None),
+            ("Work", Some("W")),
+            ("Work", Some("W")),
+        ]
+    );
 }
 
 #[test]

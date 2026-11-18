@@ -1600,9 +1600,9 @@ fn an_empty_title_is_blank_until_enter_cannot_save_it() {
 fn the_calendar_editor_says_where_a_new_calendar_goes() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
     // A in the calendar list on Work > SFAP: the fields say the name (a gray hint until it is typed) and the
-    // calendar it goes inside; the hint row: type:holiday, archived: and today, and `#` and a name picks
-    // where it goes.
-    // 80 × 25: the box is (2, 7, 76, 10)
+    // calendar it goes inside; the hint rows (too long for one): type:holiday, archived: and today, short: and
+    // a name, and `#` and a name picks where it goes.
+    // 80 × 25: the box is (2, 7, 76, 11)
     let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
     app.set_items(crate::tasks::parse(
         "# Work\n## SFAP\n- [ ] Fix the login bug\n",
@@ -1612,7 +1612,7 @@ fn the_calendar_editor_says_where_a_new_calendar_goes() {
     app.screen = Rect::new(0, 0, 80, 25);
     app.handle_key(KeyEvent::from(KeyCode::Char('A')));
     let terminal = draw_app(&mut app, 80, 25);
-    assert_eq!(editor_area(&app), Rect::new(2, 7, 76, 10));
+    assert_eq!(editor_area(&app), Rect::new(2, 7, 76, 11));
     let rows = area_rows(terminal.backend().buffer(), editor_area(&app));
     let trimmed: Vec<String> = rows
         .iter()
@@ -1620,18 +1620,19 @@ fn the_calendar_editor_says_where_a_new_calendar_goes() {
         .collect();
     assert!(rows[0].starts_with("╭ 新增日曆 ─"), "{}", rows[0]);
     assert_eq!(
-        trimmed[4..8],
+        trimmed[4..9],
         [
             "│  名字      （打日曆的名字）",
             "│  上層日曆  Work > SFAP",
             "",
-            "│  語法：type:holiday 假日日曆 | archived:2026-10-17 封存 | #名字 上層日曆",
+            "│  語法：type:holiday 假日日曆 | archived:2026-10-17 封存",
+            "│        short:名字 短名 | #名字 上層日曆",
         ]
     );
     assert!(
-        rows[9].starts_with("╰ Enter 存檔 | Esc 取消 ─"),
+        rows[10].starts_with("╰ Enter 存檔 | Esc 取消 ─"),
         "{}",
-        rows[9]
+        rows[10]
     );
     // a on the top level: 「最外層」
     app.handle_key(KeyEvent::from(KeyCode::Esc));
@@ -1676,6 +1677,18 @@ fn the_calendar_editor_shows_the_day_a_calendar_was_archived() {
         app.handle_key(KeyEvent::from(KeyCode::Backspace));
     }
     assert_eq!(fields(&mut app), ["│  名字      Q3", "│  上層日曆  最外層"]);
+    // A short name typed: 「短名」 says it, and it is not in the name
+    for c in " short:第三季".chars() {
+        app.handle_key(KeyEvent::from(KeyCode::Char(c)));
+    }
+    assert_eq!(
+        fields(&mut app),
+        [
+            "│  名字      Q3",
+            "│  短名      第三季",
+            "│  上層日曆  最外層",
+        ]
+    );
 }
 
 #[test]

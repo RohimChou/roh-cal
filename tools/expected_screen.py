@@ -189,6 +189,12 @@ def archived_word(word):
     return True
 
 
+def short_word(word):
+    """The short name a heading word gives its calendar (spec rule 4d): what follows `short:`, None when the
+    word is something else or nothing follows"""
+    return word[len("short:"):] or None if word.startswith("short:") else None
+
+
 def archived_calendars(text):
     """Paths of the archived calendars: one of their headings has `archived:<date>`, or they are inside such a
     calendar"""
@@ -200,8 +206,8 @@ def archived_calendars(text):
 
 def calendar_paths(text):
     """Which calendar each line is in: a tuple of names, outermost first (a heading is inside the nearest
-    heading above it with fewer #), or None before the first heading; `type:holiday` and `archived:<date>` are
-    not part of a name,
+    heading above it with fewer #), or None before the first heading; `type:holiday`, `archived:<date>` and
+    `short:<name>` are not part of a name,
     and a heading inside a code block does not count.
     Returns ({line number from 1: path}, the set of the heading lines' numbers)"""
     by_line, heading_lines, outline, current, in_code = {}, set(), [], None, False
@@ -213,7 +219,8 @@ def calendar_paths(text):
             heading = re.match(r"(#{1,6}) (.*)", raw)
             if heading:
                 level = len(heading.group(1))
-                name = " ".join(w for w in heading.group(2).split() if w != "type:holiday" and not archived_word(w))
+                name = " ".join(w for w in heading.group(2).split()
+                                if w != "type:holiday" and not archived_word(w) and not short_word(w))
                 outline = [(lv, nm) for lv, nm in outline if lv < level] + [(level, name)]
                 current = tuple(nm for _, nm in outline)
                 heading_lines.add(n)
