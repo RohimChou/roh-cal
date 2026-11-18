@@ -313,7 +313,7 @@ pub fn parse(text: &str) -> Parsed {
         let parent = ancestors.last().map(|&(_, position)| position);
         let depth = ancestors.len();
 
-        let (title, when, priority, fields) = parse_title(rest, line, &mut parsed.warnings);
+        let (title, when, priority, fields, _) = parse_title(rest, line, &mut parsed.warnings);
         ancestors.push((indent, parsed.items.len()));
         body = Some(Body {
             item: parsed.items.len(),
@@ -544,29 +544,37 @@ fn parse_title(
     text: &str,
     line: usize,
     warnings: &mut Vec<Warning>,
-) -> (String, When, Option<Priority>, Vec<Field>) {
-    let mut words = Vec::new();
+) -> (String, When, Option<Priority>, Vec<Field>, Vec<Role>) {
     let mut when = When::default();
     let mut priority = None;
-    let mut fields = Vec::new();
-    let mut tokens = text.split_whitespace().peekable();
+    let mut fields: Vec<Field> = Vec::new();
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    // What each word is; the ones not taken as anything else stay part of the title
+    let mut roles = vec![Role::Title; tokens.len()];
+    let mut index = 0;
 
-    while let Some(token) = tokens.next() {
+    while index < tokens.len() {
+        let token = tokens[index];
+        let next = tokens.get(index + 1).copied();
+        index += 1;
         // `!` / `!!` / `!!!`: only the first counts, a later one stays text
         if priority.is_none()
             && let Some(found) = Priority::from_word(token)
         {
             priority = Some(found);
+            roles[index - 1] = Role::Priority;
             continue;
         }
         // `key:value`: a field; a date value takes the time right after it too (`created:2026-10-01 09:12`)
         if let Some((key, value)) = field(token) {
             let mut value = value.to_string();
+            roles[index - 1] = Role::Field(fields.len());
             if looks_like_date(&value)
-                && let Some(&next) = tokens.peek()
+                && let Some(next) = next
                 && looks_like_time(next)
             {
-                tokens.next();
+                roles[index] = Role::Field(fields.len());
+                index += 1;
                 value = format!("{value} {next}");
             }
             fields.push(Field {
@@ -580,7 +588,6 @@ fn parse_title(
             .strip_prefix('@')
             .filter(|rest| looks_like_date(rest) || looks_like_range(rest));
         let Some(candidate) = candidate.filter(|_| when.date.is_none()) else {
-            words.push(token);
             continue;
         };
         // A single day is treated as a range with the same first and last day
@@ -590,7 +597,6 @@ fn parse_title(
                 line,
                 kind: WarningKind::NoSuchDate(token.to_string()),
             });
-            words.push(token);
             continue;
         };
         if last < first {
@@ -598,35 +604,76 @@ fn parse_title(
                 line,
                 kind: WarningKind::EndBeforeStart(token.to_string()),
             });
-            words.push(token);
             continue;
         }
         when.date = Some(first);
+        roles[index - 1] = Role::Date;
         // Same first and last day (`@2026-10-20..2026-10-20`) means a one-day item
         when.end = (last > first).then_some(last);
-        // `HH:MM` right after the date is the time
-        if let Some(&next) = tokens.peek()
+        // `HH:MM` right after the date is the time (one that does not exist stays text)
+        if let Some(next) = next
             && looks_like_time(next)
         {
-            tokens.next();
             match next.parse::<Time>() {
-                Ok(parsed_time) => when.time = Some(parsed_time),
-                Err(_) => {
-                    warnings.push(Warning {
-                        line,
-                        kind: WarningKind::NoSuchTime(next.to_string()),
-                    });
-                    words.push(next);
+                Ok(parsed_time) => {
+                    when.time = Some(parsed_time);
+                    roles[index] = Role::Time;
                 }
+                Err(_) => warnings.push(Warning {
+                    line,
+                    kind: WarningKind::NoSuchTime(next.to_string()),
+                }),
             }
+            index += 1;
         }
     }
     // An Obsidian block id at the end of the line (`^csfds-01`, used to link to this line) stays in the file
     // but is not part of the title
-    if words.last().is_some_and(|word| is_block_id(word)) {
-        words.pop();
+    if let Some(last) = roles.iter().rposition(|role| *role == Role::Title)
+        && is_block_id(tokens[last])
+    {
+        roles[last] = Role::BlockId;
     }
-    (words.join(" "), when, priority, fields)
+    let title: Vec<&str> = tokens
+        .iter()
+        .zip(&roles)
+        .filter(|(_, role)| **role == Role::Title)
+        .map(|(token, _)| *token)
+        .collect();
+    (title.join(" "), when, priority, fields, roles)
+}
+
+/// What a word of an item's line is (the words after its box, split at whitespace)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Role {
+    /// Part of the title (also a word that only looks like something else: a second `!!`, a second date,
+    /// a date that does not exist)
+    Title,
+    /// The priority: the first `!`, `!!` or `!!!`
+    Priority,
+    /// The `key:value` field with this index in `Item::fields`; the `HH:MM` word after a date value has
+    /// the same index (`created:2026-10-01 09:12` is two words)
+    Field(usize),
+    /// The date: the first valid `@date` or `@date..date`
+    Date,
+    /// The time right after the date
+    Time,
+    /// The Obsidian block id at the end of the line
+    BlockId,
+}
+
+/// What each word of `text` is (an item's line after its box, e.g. `Ship owner:Sam !! @2026-10-14 ^pay-1`
+/// → title, field 0, priority, date, block id): the same reading as the parser's, for rewriting one part of
+/// a line and leaving the rest where it is (`edit::set_part`)
+pub(crate) fn word_roles(text: &str) -> Vec<Role> {
+    parse_title(text, 0, &mut Vec::new()).4
+}
+
+/// An item's line split into the part before its text (`- [ ] `, `- `, with the blanks after it) and the
+/// text; `None` when the line is not an item. Its indent must be taken off first
+pub(crate) fn split_box(trimmed: &str) -> Option<(&str, &str)> {
+    let (_, _, rest) = parse_item_start(trimmed)?;
+    Some(trimmed.split_at(trimmed.len() - rest.len()))
 }
 
 /// The (key, value) of a `key:value` field word: the key is a lowercase letter, then at least one more

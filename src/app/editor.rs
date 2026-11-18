@@ -20,7 +20,7 @@
 //!   inside that one (with its items and the calendars inside it) on save
 
 use super::{App, Focus, Mode, SideRow};
-use crate::edit::{self, Place};
+use crate::edit::{self, Part, Place};
 use crate::search::{self, Found};
 use crate::tasks::{Heading, HeadingLine, Item, Priority};
 use crate::ui;
@@ -46,6 +46,45 @@ pub struct Editor {
     /// `Enter` was pressed but it could not be saved: an empty title (or name) shows as a mistake from then
     /// on, until the text changes (before that, an empty title is just left blank)
     pub tried: bool,
+    /// The row under the typed line that has the keyboard (`Tab` / `Shift+Tab`), with what is typed in it;
+    /// `None` = the typed line itself. Only an item's editor has rows
+    pub cell: Option<Cell>,
+    /// The field keys the 「+」 row offers (`App::field_keys`)
+    pub keys: Vec<String>,
+    /// What the 「+」 row calls a date and a priority (the interface's words)
+    pub kind_names: [&'static str; 2],
+}
+
+/// A row under an item's typed line that can take the keyboard
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditorRow {
+    /// One part of the line (the title, the date, the priority, a field): typing in it changes only that
+    /// part of the line (`edit::set_part`)
+    Part(Part),
+    /// The calendar: typing lists the calendars that match, `Enter` picks one (like `#` in the line)
+    Calendar,
+    /// 「+」: typing lists the kinds of field the line does not have yet, `Enter` adds one
+    Add,
+}
+
+/// The row that has the keyboard and what is typed in it
+#[derive(Debug)]
+pub struct Cell {
+    pub row: EditorRow,
+    /// A part's value as typed, without its mark (`2026-10-14 10:00` for the date, `Sam` for `owner:Sam`);
+    /// on the calendar and 「+」 rows: what to look for in their list
+    pub input: Input,
+}
+
+/// A kind of field the 「+」 row adds
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NewField {
+    /// `@date`
+    Date,
+    /// `!` `!!` `!!!`
+    Priority,
+    /// `key:value` with this key
+    Key(String),
 }
 
 /// The `#` list: typing `#` and part of a calendar's name (e.g. `#sf`) lists the calendars that match, best
@@ -112,6 +151,238 @@ impl Editor {
         }
     }
 
+    /// The typed line with the hidden day put back (see `day`): what the rows read their parts from
+    fn full(&self) -> String {
+        match self.day {
+            Some(day) => edit::show_day(self.input.value(), day),
+            None => self.input.value().to_string(),
+        }
+    }
+
+    /// The item the typed line reads as, before what is typed in a row; `None` for a calendar's editor, or
+    /// when the line is not an item
+    pub fn base_item(&self) -> Option<Item> {
+        match self.target {
+            Target::Edit { .. } | Target::Add(_) => {
+                crate::tasks::parse(&self.full()).items.into_iter().next()
+            }
+            Target::AddCalendar { .. } | Target::RenameCalendar { .. } => None,
+        }
+    }
+
+    /// What the row being typed in makes of the typed line: `None` when no part's row has the keyboard;
+    /// `Some(None)` when what is typed in it cannot be that part (see `edit::set_part`); otherwise the new
+    /// text of the typed line (the day hidden again)
+    pub fn pending(&self) -> Option<Option<String>> {
+        let Cell {
+            row: EditorRow::Part(part),
+            input,
+        } = self.cell.as_ref()?
+        else {
+            return None;
+        };
+        let new = edit::set_part(&self.full(), part, input.value());
+        Some(new.map(|line| match self.day {
+            Some(day) => edit::hide_day(&line, day),
+            None => line,
+        }))
+    }
+
+    /// The typed line as it is shown: with the change of the row being typed in, when that can be read
+    pub fn typed(&self) -> String {
+        self.pending()
+            .flatten()
+            .unwrap_or_else(|| self.input.value().to_string())
+    }
+
+    /// The rows under the typed line that `Tab` goes through, top to bottom: the title, then the date, the
+    /// priority and each field the line has (and the part being added in a row, which the line does not have
+    /// yet), the calendar (when there is one to pick), and 「+」. None for a calendar's editor
+    pub fn rows(&self) -> Vec<EditorRow> {
+        let Some(item) = self.base_item() else {
+            return Vec::new();
+        };
+        let typing = match &self.cell {
+            Some(Cell {
+                row: EditorRow::Part(part),
+                ..
+            }) => Some(part),
+            _ => None,
+        };
+        let mut rows = vec![EditorRow::Part(Part::Title)];
+        if item.date.is_some() || typing == Some(&Part::Date) {
+            rows.push(EditorRow::Part(Part::Date));
+        }
+        if item.priority.is_some() || typing == Some(&Part::Priority) {
+            rows.push(EditorRow::Part(Part::Priority));
+        }
+        rows.extend(item.fields.iter().enumerate().map(|(index, field)| {
+            EditorRow::Part(Part::Field {
+                index,
+                key: field.key.clone(),
+            })
+        }));
+        if let Some(part @ Part::Field { index, .. }) = typing
+            && *index >= item.fields.len()
+        {
+            rows.push(EditorRow::Part(part.clone()));
+        }
+        if self.calendar().is_some() && !self.hash_list.calendars.is_empty() {
+            rows.push(EditorRow::Calendar);
+        }
+        rows.push(EditorRow::Add);
+        rows
+    }
+
+    /// A part's value as its row shows it for typing: the title; the date as `2026-10-14`,
+    /// `2026-10-14 10:00` or `2026-10-20..2026-10-25`; the priority as `!!`; a field's value
+    fn part_value(item: &Item, part: &Part) -> String {
+        match part {
+            Part::Title => item.title.clone(),
+            Part::Date => {
+                let Some(date) = item.date else {
+                    return String::new();
+                };
+                let end = item.end.map(|end| format!("..{end}")).unwrap_or_default();
+                let time = item
+                    .time
+                    .map(|time| format!(" {}", time.strftime("%H:%M")))
+                    .unwrap_or_default();
+                format!("{date}{end}{time}")
+            }
+            Part::Priority => match item.priority {
+                Some(Priority::Low) => "!".into(),
+                Some(Priority::Medium) => "!!".into(),
+                Some(Priority::High) => "!!!".into(),
+                None => String::new(),
+            },
+            Part::Field { index, .. } => item
+                .fields
+                .get(*index)
+                .map(|field| field.value.clone())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Gives `row` the keyboard: a part's row starts with the part's value (the cursor at its end); the
+    /// calendar and 「+」 rows start empty with their list open, the calendar's on the calendar it is in
+    pub fn focus_row(&mut self, row: EditorRow) {
+        let value = match (&row, self.base_item()) {
+            (EditorRow::Part(part), Some(item)) => Self::part_value(&item, part),
+            _ => String::new(),
+        };
+        self.hash_list.open = false;
+        self.hash_list.index = match row {
+            EditorRow::Calendar => self
+                .calendar()
+                .and_then(|path| {
+                    self.hash_list
+                        .calendars
+                        .iter()
+                        .position(|each| *each == path)
+                })
+                .unwrap_or(0),
+            EditorRow::Part(_) | EditorRow::Add => 0,
+        };
+        self.cell = Some(Cell {
+            row,
+            input: Input::new(value),
+        });
+    }
+
+    /// Takes the keyboard back to the typed line, keeping what was typed in a part's row (the typed line now
+    /// has it). `false` = that cannot be read (see `pending`): the row keeps the keyboard
+    pub fn commit(&mut self) -> bool {
+        match self.pending() {
+            Some(None) => return false,
+            Some(Some(text)) => self.input = Input::new(text),
+            None => {}
+        }
+        self.cell = None;
+        true
+    }
+
+    /// `Tab` (`forward`) / `Shift+Tab`: the keyboard goes to the next / previous row, from the typed line to
+    /// the first / last row and from the last / first row back to the typed line. What was typed in a part's
+    /// row is kept (see `commit`); while it cannot be read, the keyboard stays there
+    pub fn step(&mut self, forward: bool) {
+        let old = self.cell.as_ref().map(|cell| cell.row.clone());
+        let place_of = |rows: &[EditorRow]| {
+            old.as_ref()
+                .and_then(|old| rows.iter().position(|row| row == old))
+        };
+        let was = place_of(&self.rows());
+        if !self.commit() {
+            self.tried = true;
+            return;
+        }
+        let rows = self.rows();
+        // Places: 0 = the typed line, 1 = the first row…; a row that is gone (its part was emptied) leaves
+        // its place to the row after it
+        let next = match (was, place_of(&rows), forward) {
+            (None, _, true) => 1,
+            (None, _, false) => rows.len(),
+            (Some(_), Some(now), true) => now + 2,
+            (Some(_), Some(now), false) => now,
+            (Some(was), None, true) => was + 1,
+            (Some(was), None, false) => was,
+        };
+        if let Some(row) = next.checked_sub(1).and_then(|index| rows.get(index)) {
+            self.focus_row(row.clone());
+        }
+    }
+
+    /// The kinds of field the 「+」 row lists, each with the name it is listed under: a date and a priority
+    /// when the line has none, then each key in `keys` the line does not have, then what is typed in the row
+    /// when that is a new key (`status` → `status:`)
+    pub fn new_fields(&self) -> Vec<(NewField, String)> {
+        let Some(item) = self.base_item() else {
+            return Vec::new();
+        };
+        let has = |key: &str| item.fields.iter().any(|field| field.key == key);
+        let mut kinds = Vec::new();
+        if item.date.is_none() {
+            kinds.push((NewField::Date, self.kind_names[0].to_string()));
+        }
+        if item.priority.is_none() {
+            kinds.push((NewField::Priority, self.kind_names[1].to_string()));
+        }
+        kinds.extend(
+            self.keys
+                .iter()
+                .filter(|key| !has(key))
+                .map(|key| (NewField::Key(key.clone()), key.clone())),
+        );
+        if let Some(Cell {
+            row: EditorRow::Add,
+            input,
+        }) = &self.cell
+        {
+            let typed = input.value().trim();
+            let is_key =
+                crate::tasks::field(&format!("{typed}:x")).is_some_and(|(key, _)| key == typed);
+            if is_key && !has(typed) && !self.keys.iter().any(|key| key == typed) {
+                kinds.push((NewField::Key(typed.to_string()), typed.to_string()));
+            }
+        }
+        kinds
+    }
+
+    /// What the open list lists, as shown: the kinds of field on the 「+」 row, otherwise the calendars
+    pub fn list_names(&self) -> Vec<String> {
+        match &self.cell {
+            Some(Cell {
+                row: EditorRow::Add,
+                ..
+            }) => self
+                .new_fields()
+                .into_iter()
+                .map(|(_, name)| name)
+                .collect(),
+            _ => self.calendar_names(),
+        }
+    }
+
     /// The `#` word the cursor is in (a word starting with `#`, after a space or at the start), as the
     /// position of its `#` (in characters) and what is typed after the `#` up to the cursor; e.g. with the
     /// cursor at the end of `- [ ] Pack #wo` → (11, `wo`)
@@ -138,15 +409,73 @@ impl Editor {
             .collect()
     }
 
-    /// What the open `#` list shows: the calendars that match the `#` word at the cursor, best match first
-    /// (just `#`: all of them, in the calendar list's order); `None` when it is closed or nothing matches
+    /// What the open list shows (`list_names`): the ones that match what is typed, best match first (nothing
+    /// typed: all of them, in order). In the typed line: the calendars that match the `#` word at the
+    /// cursor, while the `#` list is open; on the calendar and 「+」 rows: what matches the row's text, always
+    /// open. `None` when it is closed or nothing matches
     pub fn suggestions(&self) -> Option<Vec<Found>> {
-        if !self.hash_list.open {
-            return None;
-        }
-        let (_, query) = self.hash_word()?;
-        let found = search::search(&query, &self.calendar_names());
+        let query = match &self.cell {
+            Some(Cell {
+                row: EditorRow::Calendar | EditorRow::Add,
+                input,
+            }) => input.value().trim().to_string(),
+            Some(_) => return None,
+            None if !self.hash_list.open => return None,
+            None => self.hash_word()?.1,
+        };
+        let found = search::search(&query, &self.list_names());
         (!found.is_empty()).then_some(found)
+    }
+
+    /// `Enter` (or a click) on row `index` of the open list: in the typed line, the `#` list's calendar
+    /// (`pick_calendar`); on the calendar row, the item goes into that calendar and the keyboard goes back to
+    /// the typed line; on the 「+」 row, a row for that kind of field gets the keyboard, empty (a date starts
+    /// as `today`), and the line gets the field once something is typed in it
+    pub fn pick(&mut self, index: usize, today: Date) {
+        let Some(found) = self
+            .suggestions()
+            .and_then(|found| found.get(index).map(|found| found.index))
+        else {
+            return;
+        };
+        match self.cell.as_ref().map(|cell| cell.row.clone()) {
+            None => self.pick_calendar(index),
+            Some(EditorRow::Calendar) => {
+                if let Some(path) = self.hash_list.calendars.get(found).cloned() {
+                    self.set_calendar(path);
+                }
+                self.cell = None;
+            }
+            Some(EditorRow::Add) => {
+                let Some((kind, _)) = self.new_fields().into_iter().nth(found) else {
+                    return;
+                };
+                let (part, value) = match kind {
+                    NewField::Date => (Part::Date, today.to_string()),
+                    NewField::Priority => (Part::Priority, String::new()),
+                    NewField::Key(key) => {
+                        let index = self.base_item().map_or(0, |item| item.fields.len());
+                        (Part::Field { index, key }, String::new())
+                    }
+                };
+                self.cell = Some(Cell {
+                    row: EditorRow::Part(part),
+                    input: Input::new(value),
+                });
+            }
+            Some(EditorRow::Part(_)) => {}
+        }
+    }
+
+    /// The item (or calendar) goes into the calendar with this path on save
+    fn set_calendar(&mut self, path: Vec<String>) {
+        match &mut self.target {
+            Target::Edit { calendar, .. } => *calendar = Some(path),
+            Target::AddCalendar { parent, .. } | Target::RenameCalendar { parent, .. } => {
+                *parent = path
+            }
+            target => *target = Target::Add(Place::InCalendar(path)),
+        }
     }
 
     /// Picks the calendar on row `index` of the open `#` list: the new item goes into it (an edited item moves
@@ -173,21 +502,23 @@ impl Editor {
         let text = chars[..start].iter().chain(&chars[end..]).collect();
         self.input = Input::new(text).with_cursor(start);
         self.hash_list.open = false;
-        match &mut self.target {
-            Target::Edit { calendar, .. } => *calendar = Some(path),
-            Target::AddCalendar { parent, .. } | Target::RenameCalendar { parent, .. } => {
-                *parent = path
-            }
-            target => *target = Target::Add(Place::InCalendar(path)),
-        }
+        self.set_calendar(path);
     }
 
-    /// A typing key (cursor movement and deleting: see tui-input): a change typed in a `#` word opens the `#`
-    /// list at its best match; moving the cursor closes it
+    /// A typing key (cursor movement and deleting: see tui-input), in the row that has the keyboard or in
+    /// the typed line. In the typed line, a change typed in a `#` word opens the `#` list at its best match;
+    /// moving the cursor closes it
     fn type_key(&mut self, key: KeyEvent) {
         let Some(request) = to_input_request(&Event::Key(key)) else {
             return;
         };
+        if let Some(cell) = &mut self.cell {
+            if cell.input.handle(request).is_some_and(|state| state.value) {
+                self.tried = false;
+                self.hash_list.index = 0;
+            }
+            return;
+        }
         let changed = self.input.handle(request).is_some_and(|state| state.value);
         if changed {
             self.tried = false;
@@ -196,14 +527,14 @@ impl Editor {
         self.hash_list.index = 0;
     }
 
-    /// The line the typed text stands for: the typed text, with the hidden day put back (see `day`) and
-    /// a block id kept at the end (`edit::block_id_last`: typing ` !` at the end of `Pay rent ^life-05`
-    /// writes `Pay rent ! ^life-05`)
+    /// The line the typed text stands for: the typed text (with the change of the row being typed in, see
+    /// `typed`), with the hidden day put back (see `day`) and a block id kept at the end
+    /// (`edit::block_id_last`: typing ` !` at the end of `Pay rent ^life-05` writes `Pay rent ! ^life-05`)
     pub fn line(&self) -> String {
-        let text = self.input.value();
+        let text = self.typed();
         let line = match self.day {
-            Some(day) => edit::show_day(text, day),
-            None => text.to_string(),
+            Some(day) => edit::show_day(&text, day),
+            None => text,
         };
         edit::block_id_last(&line)
     }
@@ -234,7 +565,15 @@ impl Editor {
                     .collect();
                 edit::check_calendar(self.input.value(), &taken).map(Reading::Calendar)
             }
-            Target::Edit { .. } | Target::Add(_) => edit::check(&self.line()).map(Reading::Item),
+            Target::Edit { .. } | Target::Add(_) => {
+                // What is typed in a row must be something its part can be
+                if let (Some(None), Some(cell)) = (self.pending(), &self.cell)
+                    && let EditorRow::Part(part) = &cell.row
+                {
+                    return Err(edit::Problem::NotRead(part.clone()));
+                }
+                edit::check(&self.line()).map(Reading::Item)
+            }
         }
     }
 }
@@ -269,7 +608,7 @@ impl App {
             .filter(|&day| self.view != super::View::Tasks && item.date == Some(day));
         let input =
             Input::new(day.map_or_else(|| line.to_string(), |day| edit::hide_day(line, day)));
-        self.mode = Mode::Editor(Editor {
+        self.mode = Mode::Editor(Box::new(Editor {
             input,
             target: Target::Edit {
                 item,
@@ -277,11 +616,14 @@ impl App {
             },
             day,
             tried: false,
+            cell: None,
+            keys: self.field_keys(),
+            kind_names: self.kind_names(),
             hash_list: HashList {
                 calendars: self.calendars(),
                 ..HashList::default()
             },
-        });
+        }));
     }
 
     /// `a`: adds an item, prefilled with `- [ ] `; it goes on the selected day (the date is put back on
@@ -315,16 +657,19 @@ impl App {
         };
         // The tasks page has no selected day: no date
         let day = (self.view != super::View::Tasks).then_some(self.selected);
-        self.mode = Mode::Editor(Editor {
+        self.mode = Mode::Editor(Box::new(Editor {
             input: Input::new("- [ ] ".to_string()),
             target: Target::Add(place),
             day,
             tried: false,
+            cell: None,
+            keys: self.field_keys(),
+            kind_names: self.kind_names(),
             hash_list: HashList {
                 calendars: self.calendars(),
                 ..HashList::default()
             },
-        });
+        }));
     }
 
     /// `A`: adds a subtask to the chosen item in the agenda (or the tasks page)
@@ -333,13 +678,16 @@ impl App {
         let Some(item) = self.chosen_item().cloned() else {
             return;
         };
-        self.mode = Mode::Editor(Editor {
+        self.mode = Mode::Editor(Box::new(Editor {
             input: Input::new("- [ ] ".to_string()),
             target: Target::Add(Place::ChildOf(item)),
             day: None,
             tried: false,
+            cell: None,
+            keys: self.field_keys(),
+            kind_names: self.kind_names(),
             hash_list: HashList::default(),
-        });
+        }));
     }
 
     /// `a` in the calendar list: opens an empty editor for the new calendar's name (it goes at the top
@@ -378,17 +726,20 @@ impl App {
                     .cloned(),
             )
             .collect();
-        self.mode = Mode::Editor(Editor {
+        self.mode = Mode::Editor(Box::new(Editor {
             input: Input::default(),
             target: Target::AddCalendar { parent, others },
             day: None,
             tried: false,
+            cell: None,
+            keys: Vec::new(),
+            kind_names: [""; 2],
             hash_list: HashList {
                 calendars,
                 top: Some(self.lang.texts().top_level.to_string()),
                 ..HashList::default()
             },
-        });
+        }));
     }
 
     /// How many `#` the calendar with this path has (its last heading); 0 when there is none
@@ -441,7 +792,7 @@ impl App {
                     .cloned(),
             )
             .collect();
-        self.mode = Mode::Editor(Editor {
+        self.mode = Mode::Editor(Box::new(Editor {
             input: Input::new(text),
             target: Target::RenameCalendar {
                 headings,
@@ -450,12 +801,15 @@ impl App {
             },
             day: None,
             tried: false,
+            cell: None,
+            keys: Vec::new(),
+            kind_names: [""; 2],
             hash_list: HashList {
                 calendars,
                 top: Some(self.lang.texts().top_level.to_string()),
                 ..HashList::default()
             },
-        });
+        }));
     }
 
     /// How many `#` deeper than the calendar with this path the deepest calendar inside it is (0 = none
@@ -478,47 +832,74 @@ impl App {
             .unwrap_or(0)
     }
 
-    /// Keys while the editor is open: `Enter` saves, `Esc` cancels, `Ctrl+C` quits;
-    /// every other key is typing (cursor movement and deleting: see tui-input). While the `#` list is open:
-    /// up / down (`Ctrl+P` / `Ctrl+N`) choose a calendar, `Enter` / `Tab` pick it, `Esc` closes the list
+    /// Keys while the editor is open: `Enter` saves, `Esc` cancels, `Ctrl+C` quits; in an item's editor
+    /// `Tab` / `Shift+Tab` take the keyboard to the next / previous row under the typed line (`Editor::step`),
+    /// where typing changes only that row's part, `Enter` saves the whole item and `Esc` goes back to the
+    /// typed line without that row's change;
+    /// every other key is typing (cursor movement and deleting: see tui-input). While a list is open (the `#`
+    /// list in the typed line; the calendar and 「+」 rows always have theirs open):
+    /// up / down (`Ctrl+P` / `Ctrl+N`) choose in it, `Enter` picks (`Tab` too in the typed line; on a row it
+    /// moves on), `Esc` closes the list (on a row: back to the typed line)
     pub(super) fn handle_editor_key(&mut self, key: KeyEvent) {
         let control = key.modifiers.contains(KeyModifiers::CONTROL);
         if key.code == KeyCode::Char('c') && control {
             self.should_quit = true;
             return;
         }
+        let today = self.today;
         let Mode::Editor(editor) = &mut self.mode else {
             return;
         };
-        if let Some(found) = editor.suggestions() {
-            let index = editor.hash_list.index.min(found.len() - 1);
+        let on_list_row = matches!(
+            editor.cell,
+            Some(Cell {
+                row: EditorRow::Calendar | EditorRow::Add,
+                ..
+            })
+        );
+        let found = editor.suggestions();
+        if found.is_some() || on_list_row {
+            let last = found.map_or(0, |found| found.len() - 1);
+            let index = editor.hash_list.index.min(last);
             match key.code {
                 KeyCode::Up => editor.hash_list.index = index.saturating_sub(1),
                 KeyCode::Char('p') if control => editor.hash_list.index = index.saturating_sub(1),
-                KeyCode::Down => editor.hash_list.index = (index + 1).min(found.len() - 1),
-                KeyCode::Char('n') if control => {
-                    editor.hash_list.index = (index + 1).min(found.len() - 1);
-                }
-                KeyCode::Enter | KeyCode::Tab => editor.pick_calendar(index),
+                KeyCode::Down => editor.hash_list.index = (index + 1).min(last),
+                KeyCode::Char('n') if control => editor.hash_list.index = (index + 1).min(last),
+                KeyCode::Enter => editor.pick(index, today),
+                KeyCode::Tab if on_list_row => editor.step(true),
+                KeyCode::BackTab if on_list_row => editor.step(false),
+                KeyCode::Tab => editor.pick(index, today),
+                KeyCode::Esc if on_list_row => editor.cell = None,
                 KeyCode::Esc => editor.hash_list.open = false,
                 _ => editor.type_key(key),
             }
             return;
         }
         match key.code {
-            KeyCode::Enter => self.save_editor(),
+            // What is typed in a row goes into the line first; while it cannot be read, nothing is saved
+            KeyCode::Enter if editor.commit() => self.save_editor(),
+            KeyCode::Enter => editor.tried = true,
+            KeyCode::Esc if editor.cell.is_some() => editor.cell = None,
             KeyCode::Esc => self.mode = Mode::Normal,
+            KeyCode::Tab => editor.step(true),
+            KeyCode::BackTab => editor.step(false),
             _ => editor.type_key(key),
         }
     }
 
-    /// Mouse while the editor is open: a click on a calendar in the `#` list picks it and the wheel moves
-    /// up / down the list; a click outside the box and the list = cancel (`Esc`); everything else is ignored
+    /// Mouse while the editor is open: a click on a row of the open list picks it and the wheel moves
+    /// up / down the list; a click on a row under the typed line gives it the keyboard (like `Tab`: what was
+    /// typed in another row is kept, and while that cannot be read the keyboard stays there), a click on the
+    /// typed line gives the keyboard back to it; a click outside the box and the list = cancel (`Esc`);
+    /// everything else is ignored
     pub(super) fn handle_editor_mouse(&mut self, mouse: MouseEvent) {
         let editor_area = ui::editor_area(self);
         let list = self
             .editor()
             .and_then(|editor| ui::hash_list_area(self, editor));
+        let clicked = ui::editor_click(self, mouse.column, mouse.row);
+        let today = self.today;
         let Mode::Editor(editor) = &mut self.mode else {
             return;
         };
@@ -529,12 +910,20 @@ impl App {
                 if let Some((area, top)) = list
                     && area.contains(at)
                 {
-                    // A calendar's row (not the border)
+                    // A row of the list (not the border)
                     if mouse.row > area.top() && mouse.row + 1 < area.bottom() {
-                        editor.pick_calendar(top + usize::from(mouse.row - area.top() - 1));
+                        editor.pick(top + usize::from(mouse.row - area.top() - 1), today);
                     }
                 } else if !editor_area.contains(at) {
                     self.mode = Mode::Normal;
+                } else if let Some(clicked) = clicked {
+                    if !editor.commit() {
+                        editor.tried = true;
+                    } else if let ui::EditorClick::Row(row) = clicked
+                        && editor.rows().contains(&row)
+                    {
+                        editor.focus_row(row);
+                    }
                 }
             }
             MouseEventKind::ScrollUp if count > 0 => {
@@ -545,6 +934,24 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// The field keys the editor's 「+」 row offers: `owner` and `order` (the ones roh-cal itself reads), then
+    /// every other key the task file's items use, in file order
+    fn field_keys(&self) -> Vec<String> {
+        let mut keys = vec!["owner".to_string(), "order".to_string()];
+        for field in self.items.iter().flat_map(|item| &item.fields) {
+            if !keys.contains(&field.key) {
+                keys.push(field.key.clone());
+            }
+        }
+        keys
+    }
+
+    /// What the editor's 「+」 row calls a date and a priority
+    fn kind_names(&self) -> [&'static str; 2] {
+        let words = &self.lang.texts().editor_words;
+        [words.date, words.priority]
     }
 
     /// Every calendar's path (its parents' names, then its own), in the calendar list's order

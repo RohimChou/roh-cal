@@ -1,7 +1,7 @@
 //! On-screen text: one set in English, one in Traditional Chinese; switching language = switching `Texts`
 
 use crate::app::{Focus, Notice, Place, Row, Toast, View};
-use crate::edit::Problem;
+use crate::edit::{Part, Problem};
 use crate::tasks::{Item, WarningKind};
 use jiff::civil::{Date, Weekday};
 
@@ -177,6 +177,8 @@ pub struct EditorWords {
     pub inside: &'static str,
     /// What to type before part of a calendar's name: `#name`
     pub name_key: &'static str,
+    /// The last row under an item's line, which adds a field: its label and what it says
+    pub add: [&'static str; 2],
 }
 
 /// The help page: the short version (what `?` opens: the sections of `short` that work where the keyboard
@@ -267,6 +269,7 @@ const EN: Texts = Texts {
         short_key: "short:name",
         inside: "Inside",
         name_key: "#name",
+        add: ["+", "add a field"],
     },
     add_calendar_title: " New calendar ",
     default_calendar: "Default",
@@ -464,6 +467,7 @@ const EN: Texts = Texts {
                 keys: &[
                     ("Enter", "save"),
                     ("Esc", "cancel"),
+                    ("Tab", "next field"),
                     ("Ctrl+U", "clear"),
                     ("#", "pick a calendar"),
                 ],
@@ -555,6 +559,7 @@ const ZH_TW: Texts = Texts {
         short_key: "short:名字",
         inside: "上層日曆",
         name_key: "#名字",
+        add: ["+", "新增欄位"],
     },
     add_calendar_title: " 新增日曆 ",
     default_calendar: "預設",
@@ -752,6 +757,7 @@ const ZH_TW: Texts = Texts {
                 keys: &[
                     ("Enter", "存檔"),
                     ("Esc", "取消"),
+                    ("Tab", "下一欄"),
                     ("Ctrl+U", "清掉"),
                     ("#", "換日曆"),
                 ],
@@ -1029,11 +1035,14 @@ impl Texts {
         }
     }
 
-    /// The editor's bottom border: how to save, how to cancel (what can be typed is on the hint row inside)
-    pub fn editor_keys(&self) -> &'static str {
-        match self.lang {
-            Lang::En => " Enter save  Esc cancel ",
-            Lang::ZhTw => " Enter 存檔  Esc 取消 ",
+    /// The editor's bottom border: how to save, how to cancel (what can be typed is on the hint row inside);
+    /// an item's editor (`rows`) also says `Tab` goes through the rows under the typed line
+    pub fn editor_keys(&self, rows: bool) -> &'static str {
+        match (self.lang, rows) {
+            (Lang::En, true) => " Tab fields  Enter save  Esc cancel ",
+            (Lang::ZhTw, true) => " Tab 換欄  Enter 存檔  Esc 取消 ",
+            (Lang::En, false) => " Enter save  Esc cancel ",
+            (Lang::ZhTw, false) => " Enter 存檔  Esc 取消 ",
         }
     }
 
@@ -1071,6 +1080,26 @@ impl Texts {
             (Lang::En, Problem::NameTaken) => " There is already a calendar with this name".into(),
             (Lang::ZhTw, Problem::NameTaken) => " 已經有這個名字的日曆了".into(),
             (_, Problem::Mistake(kind)) => format!(" {}", self.mistake(kind)),
+            (Lang::En, Problem::NotRead(Part::Title)) => {
+                " The title has a word that reads as a date, a priority or a field".into()
+            }
+            (Lang::ZhTw, Problem::NotRead(Part::Title)) => {
+                " 標題裡有字會被讀成日期、優先度或欄位".into()
+            }
+            (Lang::En, Problem::NotRead(Part::Date)) => {
+                " Not a date: 2026-10-14, 2026-10-14 10:00 or 2026-10-14..2026-10-16".into()
+            }
+            (Lang::ZhTw, Problem::NotRead(Part::Date)) => {
+                " 不是日期：2026-10-14、2026-10-14 10:00 或 2026-10-14..2026-10-16".into()
+            }
+            (Lang::En, Problem::NotRead(Part::Priority)) => " A priority is !, !! or !!!".into(),
+            (Lang::ZhTw, Problem::NotRead(Part::Priority)) => " 優先度是 !、!! 或 !!!".into(),
+            (Lang::En, Problem::NotRead(Part::Field { .. })) => {
+                " A field's value is one word, without spaces".into()
+            }
+            (Lang::ZhTw, Problem::NotRead(Part::Field { .. })) => {
+                " 欄位的值是一個字，不能有空白".into()
+            }
         }
     }
 

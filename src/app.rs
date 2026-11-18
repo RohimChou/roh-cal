@@ -14,7 +14,7 @@ mod write;
 
 pub use day::DayEntry;
 pub use detail::Detail;
-pub use editor::{Editor, Target};
+pub use editor::{Editor, EditorRow, Target};
 pub use help::Help;
 pub use moving::Moving;
 pub use picker::Picker;
@@ -346,7 +346,7 @@ pub enum Mode {
         count: usize,
     },
     /// Editor box (`e`, `a`, `A`)
-    Editor(Editor),
+    Editor(Box<Editor>),
     /// Detail box (`v` on an item): its title, when it is, its fields and its body
     Detail(Detail),
     /// Rescheduling (`r`): which item to move

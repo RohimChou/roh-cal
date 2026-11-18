@@ -1,8 +1,8 @@
 //! One-line editor: a box in the middle of the main view (like the day popup), with some blank space inside
 //! the border when there is room; the `#` list of calendars opens right under the typed text
 
-use crate::app::{App, Editor, Target};
-use crate::edit::{Place, Problem};
+use crate::app::{App, Editor, EditorRow, Target};
+use crate::edit::{Part, Place, Problem};
 use crate::tasks::Priority;
 use ratatui::{
     Frame,
@@ -93,15 +93,28 @@ pub fn list_area(
     keys: &'static str,
 ) -> Option<(Rect, usize)> {
     let found = editor.suggestions()?;
-    let (start, _) = editor.hash_word()?;
-    let input_area = input_area(layout(app, super::areas(screen, app).main, editor).1);
-    // Where the `#` is on screen: the cells before it, less what the typed text is scrolled
-    let before: String = editor.input.value().chars().take(start).collect();
-    let column = Span::raw(before)
-        .width()
-        .saturating_sub(input_scroll(editor, input_area));
-    let column = input_area.x + u16::try_from(column).unwrap_or(u16::MAX);
-    let names = editor.calendar_names();
+    let main = super::areas(screen, app).main;
+    let (column, y) = match &editor.cell {
+        // Under the row that has the keyboard, its left border under the row's value
+        Some(_) => {
+            let (_, value) = cell_areas(app, main, editor)?;
+            (value.x, value.y + 1)
+        }
+        None => {
+            let (start, _) = editor.hash_word()?;
+            let input_area = input_area(layout(app, main, editor).1);
+            // Where the `#` is on screen: the cells before it, less what the typed text is scrolled
+            let before: String = editor.input.value().chars().take(start).collect();
+            let column = Span::raw(before)
+                .width()
+                .saturating_sub(input_scroll(editor, input_area));
+            (
+                input_area.x + u16::try_from(column).unwrap_or(u16::MAX),
+                input_area.y + 1,
+            )
+        }
+    };
+    let names = editor.list_names();
     let widest = found
         .iter()
         .map(|found| Span::raw(&names[found.index]).width() + 4)
@@ -109,7 +122,6 @@ pub fn list_area(
         .max()
         .unwrap_or(0);
     let width = u16::try_from(widest).unwrap_or(u16::MAX).min(screen.width);
-    let y = input_area.y + 1;
     let rows = u16::try_from(found.len().min(LIST_ROWS)).unwrap_or(0);
     let height = (rows + 2).min(screen.bottom().saturating_sub(y));
     if height < 3 {
@@ -142,7 +154,13 @@ pub fn render(frame: &mut Frame, editor: &Editor, app: &App) {
             },
             Style::new().fg(theme.label),
         ))
-        .title_bottom(super::border_hints(app, texts.editor_keys()));
+        .title_bottom(super::border_hints(
+            app,
+            texts.editor_keys(matches!(
+                editor.target,
+                Target::Edit { .. } | Target::Add(_)
+            )),
+        ));
     // Clear the screen underneath and one blank cell around the box first (not the key-hint row at the
     // bottom), then draw the box
     let screen = frame.area();
@@ -164,17 +182,20 @@ pub fn render(frame: &mut Frame, editor: &Editor, app: &App) {
         .map_or(theme.text, |priority| theme.priority(priority));
     frame.render_widget(
         Paragraph::new(Line::from(typed_spans(
-            editor.input.value(),
+            &editor.typed(),
             Style::new().fg(color),
         )))
         .scroll((0, u16::try_from(scroll).unwrap_or(u16::MAX))),
         input_area,
     );
-    let cursor = editor.input.visual_cursor().saturating_sub(scroll);
-    frame.set_cursor_position(Position::new(
-        input_area.x + u16::try_from(cursor).unwrap_or(0),
-        input_area.y,
-    ));
+    // The cursor: in the typed text, unless a row under it has the keyboard (`render_cell` puts it there)
+    if editor.cell.is_none() {
+        let cursor = editor.input.visual_cursor().saturating_sub(scroll);
+        frame.set_cursor_position(Position::new(
+            input_area.x + u16::try_from(cursor).unwrap_or(0),
+            input_area.y,
+        ));
+    }
     // The body, after a blank row (cut at the bottom when the terminal is too short)
     if inner.height > 2 {
         frame.render_widget(
@@ -186,7 +207,124 @@ pub fn render(frame: &mut Frame, editor: &Editor, app: &App) {
             },
         );
     }
+    render_cell(frame, editor, app);
     render_list(frame, editor, app);
+}
+
+/// The row that has the keyboard (`Editor::cell`): the `selection` background across the row, its label in
+/// the `focus` color, and in place of its value what is typed in it, with the cursor (in the `error` color
+/// while a part cannot be that, see `Editor::pending`; scrolled left when too long). The calendar and 「+」
+/// rows keep what they say until something is typed
+fn render_cell(frame: &mut Frame, editor: &Editor, app: &App) {
+    let theme = &app.theme;
+    let main = super::areas(frame.area(), app).main;
+    let (Some(cell), Some((row, value))) = (&editor.cell, cell_areas(app, main, editor)) else {
+        return;
+    };
+    let buffer = frame.buffer_mut();
+    buffer.set_style(row, Style::new().bg(theme.selection));
+    let label = Rect {
+        width: value.x.saturating_sub(row.x),
+        ..row
+    };
+    buffer.set_style(
+        label,
+        Style::new().fg(theme.focus).add_modifier(Modifier::BOLD),
+    );
+    let width = usize::from(value.width).saturating_sub(1);
+    let scroll = cell.input.visual_scroll(width);
+    let typed = cell.input.value();
+    if matches!(cell.row, EditorRow::Part(_)) || !typed.is_empty() {
+        let color = match editor.pending() {
+            Some(None) => theme.error,
+            _ => theme.text,
+        };
+        frame.render_widget(Clear, value);
+        frame.render_widget(
+            Paragraph::new(typed.to_string())
+                .style(Style::new().fg(color).bg(theme.selection))
+                .scroll((0, u16::try_from(scroll).unwrap_or(u16::MAX))),
+            value,
+        );
+    }
+    let cursor = cell.input.visual_cursor().saturating_sub(scroll);
+    frame.set_cursor_position(Position::new(
+        value.x + u16::try_from(cursor).unwrap_or(0),
+        value.y,
+    ));
+}
+
+/// Where the row that has the keyboard is: the whole row inside the box, and the part of it after the
+/// label, where its value is; `None` when no row has it, or the box is too short to show that row
+fn cell_areas(app: &App, main: Rect, editor: &Editor) -> Option<(Rect, Rect)> {
+    let cell = editor.cell.as_ref()?;
+    let shown = shown(editor, app);
+    let index = shown
+        .iter()
+        .position(|line| line.row.as_ref() == Some(&cell.row))?;
+    row_areas(app, main, editor, &shown, index)
+}
+
+/// Where line `index` of the lines under the typed text (`shown`) is: the whole row inside the box and the
+/// part after its label; `None` when the box is too short to show it
+fn row_areas(
+    app: &App,
+    main: Rect,
+    editor: &Editor,
+    shown: &[Shown],
+    index: usize,
+) -> Option<(Rect, Rect)> {
+    let inner = layout(app, main, editor).1;
+    // The typed text, a blank row, then the lines
+    let y = inner.y + 2 + u16::try_from(index).ok()?;
+    if y >= inner.bottom() {
+        return None;
+    }
+    let row = Rect {
+        y,
+        height: 1,
+        ..inner
+    };
+    // One blank cell, then the label padded to the widest one
+    let label = u16::try_from(1 + label_width(shown)).unwrap_or(u16::MAX);
+    let value = Rect {
+        x: row.x + label.min(row.width),
+        width: row.width.saturating_sub(label),
+        ..row
+    };
+    Some((row, value))
+}
+
+/// What a click inside the editor's box hits
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditorClick {
+    /// The typed line
+    Line,
+    /// A row under it that can take the keyboard
+    Row(EditorRow),
+}
+
+/// What is at (`column`, `row`) in the editor's box: the typed line, or a row under it that can take the
+/// keyboard; `None` anywhere else
+pub fn click_at(
+    app: &App,
+    main: Rect,
+    editor: &Editor,
+    column: u16,
+    row: u16,
+) -> Option<EditorClick> {
+    let at = Position::new(column, row);
+    let inner = layout(app, main, editor).1;
+    let line = Rect { height: 1, ..inner };
+    if inner.height > 0 && line.contains(at) {
+        return Some(EditorClick::Line);
+    }
+    let shown = shown(editor, app);
+    shown.iter().enumerate().find_map(|(index, line)| {
+        let (area, _) = row_areas(app, main, editor, &shown, index)?;
+        let row = line.row.clone()?;
+        area.contains(at).then_some(EditorClick::Row(row))
+    })
 }
 
 /// The typed text in `style`, with what is not the title in italics so it stands out: an `@date` or
@@ -238,6 +376,148 @@ fn body(editor: &Editor, app: &App, width: u16) -> Vec<Line<'static>> {
     lines
 }
 
+/// One line under the typed text: a label, a value, and the row that takes the keyboard there (`Tab`, a
+/// click); `None` for a line that only says something (the item a subtask goes under, a calendar's lines)
+struct Shown {
+    row: Option<EditorRow>,
+    label: Cow<'static, str>,
+    value: Span<'static>,
+}
+
+/// How wide the labels' column is: the widest label and 2 cells more
+fn label_width(shown: &[Shown]) -> usize {
+    shown
+        .iter()
+        .map(|line| Span::raw(line.label.as_ref()).width())
+        .max()
+        .unwrap_or(0)
+        + 2
+}
+
+/// The lines under the typed text. An item: one for each of `Editor::rows` (the title, the date, the
+/// priority, each field, the calendar, 「+」), read from the typed line as it is before what is typed in a
+/// row (that row shows its own text, see `render_cell`), and the item a subtask goes under. A calendar:
+/// its name, kind, archived day, short name and the calendar it is inside
+fn shown(editor: &Editor, app: &App) -> Vec<Shown> {
+    let theme = &app.theme;
+    let texts = app.lang.texts();
+    let words = &texts.editor_words;
+    let text = Style::new().fg(theme.text);
+    let muted = Style::new().fg(theme.muted);
+    let mut shown: Vec<Shown> = Vec::new();
+    let mut push = |row: Option<EditorRow>, label: Cow<'static, str>, value: Span<'static>| {
+        shown.push(Shown { row, label, value });
+    };
+    match &editor.target {
+        Target::Edit { .. } | Target::Add(_) => {
+            let item = editor.base_item();
+            for row in editor.rows() {
+                let (label, value): (Cow<'static, str>, Span<'static>) = match (&row, &item) {
+                    (EditorRow::Part(Part::Title), Some(item)) => {
+                        (words.title.into(), Span::styled(item.title.clone(), text))
+                    }
+                    (EditorRow::Part(Part::Date), Some(item)) => {
+                        let when = item.date.map(|_| texts.when(item)).unwrap_or_default();
+                        (words.date.into(), Span::styled(when, text))
+                    }
+                    (EditorRow::Part(Part::Priority), Some(item)) => {
+                        let value = item.priority.map_or_else(Span::default, |priority| {
+                            let level = match priority {
+                                Priority::High => words.levels[0],
+                                Priority::Medium => words.levels[1],
+                                Priority::Low => words.levels[2],
+                            };
+                            Span::styled(level, Style::new().fg(theme.priority(priority)))
+                        });
+                        (words.priority.into(), value)
+                    }
+                    // Each `key:value` field, labeled by its key
+                    (EditorRow::Part(Part::Field { index, key }), Some(item)) => {
+                        let value = item
+                            .fields
+                            .get(*index)
+                            .map(|field| field.value.clone())
+                            .unwrap_or_default();
+                        (key.clone().into(), Span::styled(value, text))
+                    }
+                    (EditorRow::Calendar, _) => {
+                        let path = editor.calendar().unwrap_or_default().join(" > ");
+                        (words.calendar.into(), Span::styled(path, text))
+                    }
+                    (EditorRow::Add, _) => (words.add[0].into(), Span::styled(words.add[1], muted)),
+                    (EditorRow::Part(_), None) => continue,
+                };
+                // The item a subtask goes under: above the 「+」 row, where the calendar would be
+                if row == EditorRow::Add
+                    && let Target::Add(Place::ChildOf(parent)) = &editor.target
+                {
+                    push(
+                        None,
+                        words.under.into(),
+                        Span::styled(parent.title.clone(), text),
+                    );
+                }
+                push(Some(row), label, value);
+            }
+            // Not an item (yet): only where it goes
+            if item.is_none() {
+                match (&editor.target, editor.calendar()) {
+                    (Target::Add(Place::ChildOf(parent)), _) => push(
+                        None,
+                        words.under.into(),
+                        Span::styled(parent.title.clone(), text),
+                    ),
+                    (_, Some(path)) => push(
+                        None,
+                        words.calendar.into(),
+                        Span::styled(path.join(" > "), text),
+                    ),
+                    _ => {}
+                }
+            }
+        }
+        Target::AddCalendar { parent, .. } | Target::RenameCalendar { parent, .. } => {
+            let heading = crate::tasks::parse(&format!("# {}", editor.input.value().trim()))
+                .headings
+                .into_iter()
+                .next()
+                .map(|line| line.heading)
+                .filter(|heading| !heading.name.is_empty());
+            match &heading {
+                Some(heading) => push(
+                    None,
+                    words.name.into(),
+                    Span::styled(heading.name.clone(), text),
+                ),
+                None => push(
+                    None,
+                    words.name.into(),
+                    Span::styled(words.name_placeholder, muted),
+                ),
+            }
+            if heading.as_ref().is_some_and(|heading| heading.holiday) {
+                push(None, words.kind.into(), Span::styled(words.holiday, text));
+            }
+            if let Some(day) = heading.as_ref().and_then(|heading| heading.archived) {
+                push(
+                    None,
+                    words.archived.into(),
+                    Span::styled(texts.date_title(day), text),
+                );
+            }
+            if let Some(short) = heading.as_ref().and_then(|heading| heading.short.clone()) {
+                push(None, words.short.into(), Span::styled(short, text));
+            }
+            let inside = match parent.is_empty() {
+                true => texts.top_level.to_string(),
+                false => parent.join(" > "),
+            };
+            push(None, words.inside.into(), Span::styled(inside, text));
+        }
+    }
+    shown
+}
+
 /// What the typed text reads as, one field per line with its label in front (only the fields it has), e.g.
 /// `標題  Pay rent`, `日期  2026/10/21（三） 10:00`, `優先度  高` (in its color), each `key:value` field under
 /// its key (`owner  Sam`), `日曆  Work > SFAP`; then what
@@ -249,88 +529,13 @@ fn body(editor: &Editor, app: &App, width: u16) -> Vec<Line<'static>> {
 fn fields(editor: &Editor, app: &App) -> Vec<Line<'static>> {
     let theme = &app.theme;
     let texts = app.lang.texts();
-    let words = &texts.editor_words;
-    let text = Style::new().fg(theme.text);
     let muted = Style::new().fg(theme.muted);
-    let mut fields: Vec<(Cow<'static, str>, Span<'static>)> = Vec::new();
-    match &editor.target {
-        Target::Edit { .. } | Target::Add(_) => {
-            if let Some(item) = crate::tasks::parse(&editor.line()).items.into_iter().next() {
-                fields.push((words.title.into(), Span::styled(item.title.clone(), text)));
-                if item.date.is_some() {
-                    fields.push((words.date.into(), Span::styled(texts.when(&item), text)));
-                }
-                if let Some(priority) = item.priority {
-                    let level = match priority {
-                        Priority::High => words.levels[0],
-                        Priority::Medium => words.levels[1],
-                        Priority::Low => words.levels[2],
-                    };
-                    let color = Style::new().fg(theme.priority(priority));
-                    fields.push((words.priority.into(), Span::styled(level, color)));
-                }
-                // Each `key:value` field, labeled by its key
-                for field in &item.fields {
-                    fields.push((
-                        field.key.clone().into(),
-                        Span::styled(field.value.clone(), text),
-                    ));
-                }
-            }
-            // Where it goes: the item a subtask goes under, or the calendar
-            match (&editor.target, editor.calendar()) {
-                (Target::Add(Place::ChildOf(parent)), _) => {
-                    fields.push((words.under.into(), Span::styled(parent.title.clone(), text)));
-                }
-                (_, Some(path)) => {
-                    fields.push((words.calendar.into(), Span::styled(path.join(" > "), text)))
-                }
-                _ => {}
-            }
-        }
-        Target::AddCalendar { parent, .. } | Target::RenameCalendar { parent, .. } => {
-            let heading = crate::tasks::parse(&format!("# {}", editor.input.value().trim()))
-                .headings
-                .into_iter()
-                .next()
-                .map(|line| line.heading)
-                .filter(|heading| !heading.name.is_empty());
-            fields.push(match &heading {
-                Some(heading) => (words.name.into(), Span::styled(heading.name.clone(), text)),
-                None => (
-                    words.name.into(),
-                    Span::styled(words.name_placeholder, muted),
-                ),
-            });
-            if heading.as_ref().is_some_and(|heading| heading.holiday) {
-                fields.push((words.kind.into(), Span::styled(words.holiday, text)));
-            }
-            if let Some(day) = heading.as_ref().and_then(|heading| heading.archived) {
-                fields.push((
-                    words.archived.into(),
-                    Span::styled(texts.date_title(day), text),
-                ));
-            }
-            if let Some(short) = heading.as_ref().and_then(|heading| heading.short.clone()) {
-                fields.push((words.short.into(), Span::styled(short, text)));
-            }
-            let inside = match parent.is_empty() {
-                true => texts.top_level.to_string(),
-                false => parent.join(" > "),
-            };
-            fields.push((words.inside.into(), Span::styled(inside, text)));
-        }
-    }
+    let shown = shown(editor, app);
     // Labels padded to the widest one (+ 2 cells), so the values line up
-    let label_width = fields
-        .iter()
-        .map(|(label, _)| Span::raw(label.as_ref()).width())
-        .max()
-        .unwrap_or(0)
-        + 2;
-    let mut lines: Vec<Line> = fields
+    let label_width = label_width(&shown);
+    let mut lines: Vec<Line> = shown
         .into_iter()
-        .map(|(label, value)| {
+        .map(|Shown { label, value, .. }| {
             let padding = " ".repeat(label_width - Span::raw(label.as_ref()).width());
             Line::from(vec![
                 Span::raw(" "),
@@ -446,7 +651,7 @@ fn render_list(frame: &mut Frame, editor: &Editor, app: &App) {
     ) else {
         return;
     };
-    let names = editor.calendar_names();
+    let names = editor.list_names();
     let index = editor.hash_list.index.min(found.len() - 1);
     super::clear_wide_left_of(frame.buffer_mut(), area);
     frame.render_widget(Clear, area);

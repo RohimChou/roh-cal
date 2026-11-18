@@ -7,6 +7,7 @@ mod confirm;
 mod day;
 mod detail;
 mod editor;
+pub use editor::EditorClick;
 mod help;
 mod month;
 mod months;
@@ -43,6 +44,13 @@ pub fn editor_area(app: &App) -> Rect {
     app.editor().map_or(Rect::default(), |editor| {
         editor::area(app, areas(app.screen, app).main, editor)
     })
+}
+
+/// What a click at (`column`, `row`) hits inside the edit box: the typed line or a row under it that can take
+/// the keyboard; `None` elsewhere, or while it is closed
+pub fn editor_click(app: &App, column: u16, row: u16) -> Option<EditorClick> {
+    let editor = app.editor()?;
+    editor::click_at(app, areas(app.screen, app).main, editor, column, row)
 }
 
 /// Where the editor's `#` list is and which calendar is on its first row (so a click can pick one); `None`

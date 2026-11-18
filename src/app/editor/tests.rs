@@ -954,3 +954,278 @@ fn the_tasks_page_edits_and_adds_the_whole_line() {
     );
     clean_up(&path);
 }
+
+/// The row under the typed line that has the keyboard (`None` = the typed line)
+fn row(app: &App) -> Option<EditorRow> {
+    app.editor()?.cell.as_ref().map(|cell| cell.row.clone())
+}
+
+/// The typed line as the editor shows it
+fn typed(app: &App) -> String {
+    app.editor().map(Editor::typed).unwrap_or_default()
+}
+
+/// A field's row
+fn field_row(index: usize, key: &str) -> EditorRow {
+    EditorRow::Part(Part::Field {
+        index,
+        key: key.to_string(),
+    })
+}
+
+#[test]
+fn tab_goes_through_the_rows_and_typing_in_one_changes_only_that_part() {
+    let text = "# Work\n- [ ] Ship the fix owner:Sam !! @2026-10-17 14:00 ^pay-1\n# Life\n- [ ] Buy milk @2026-10-20\n";
+    let (mut app, path) = app_with_task_file("rows", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    let backspace = |app: &mut App, times: usize| {
+        for _ in 0..times {
+            press(app, KeyCode::Backspace);
+        }
+    };
+    // e on Ship the fix (on 10/17, the selected day: its date is hidden, the time stays)
+    press(&mut app, KeyCode::Char('e'));
+    assert_eq!(typed(&app), "- [ ] Ship the fix owner:Sam !! @14:00 ^pay-1");
+    assert_eq!(
+        app.editor().map(Editor::rows),
+        Some(vec![
+            EditorRow::Part(Part::Title),
+            EditorRow::Part(Part::Date),
+            EditorRow::Part(Part::Priority),
+            field_row(0, "owner"),
+            EditorRow::Calendar,
+            EditorRow::Add,
+        ])
+    );
+    assert_eq!(row(&app), None);
+    // Tab: the title's row; what is typed there changes the title where it is in the line
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Title)));
+    type_text(&mut app, " now");
+    assert_eq!(
+        typed(&app),
+        "- [ ] Ship the fix now owner:Sam !! @14:00 ^pay-1"
+    );
+    // Tab: the date's row holds the whole date; without its time the line loses the time
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    assert_eq!(
+        app.editor()
+            .and_then(|editor| editor.cell.as_ref())
+            .map(|cell| cell.input.value().to_string()),
+        Some("2026-10-17 14:00".into())
+    );
+    backspace(&mut app, 5);
+    assert_eq!(typed(&app), "- [ ] Ship the fix now owner:Sam !! ^pay-1");
+    // Half a time is not a date: the line stays as it was, Tab stays on the row and Enter saves nothing
+    type_text(&mut app, "9");
+    assert_eq!(
+        app.editor().map(Editor::check),
+        Some(Err(edit::Problem::NotRead(Part::Date)))
+    );
+    assert_eq!(
+        typed(&app),
+        "- [ ] Ship the fix now owner:Sam !! @14:00 ^pay-1"
+    );
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor().is_some());
+    assert_eq!(read(), text);
+    backspace(&mut app, 1);
+    type_text(&mut app, "09:30");
+    assert_eq!(
+        typed(&app),
+        "- [ ] Ship the fix now owner:Sam !! @09:30 ^pay-1"
+    );
+    // Tab: the priority; emptied, it leaves the line, and the next Tab is on the row after it
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Priority)));
+    backspace(&mut app, 2);
+    assert_eq!(
+        typed(&app),
+        "- [ ] Ship the fix now owner:Sam @09:30 ^pay-1"
+    );
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(field_row(0, "owner")));
+    backspace(&mut app, 3);
+    type_text(&mut app, "Kim");
+    assert_eq!(
+        typed(&app),
+        "- [ ] Ship the fix now owner:Kim @09:30 ^pay-1"
+    );
+    // Shift+Tab goes back up (the priority's row is gone): the date
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    // Shift+Tab twice more: the title, then the typed line; once more: the last row
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), None);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), Some(EditorRow::Add));
+    // Tab from the last row: the typed line again; Enter saves the line with the hidden day back
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), None);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor().is_none());
+    assert_eq!(
+        read(),
+        "# Work\n- [ ] Ship the fix now owner:Kim @2026-10-17 09:30 ^pay-1\n# Life\n- [ ] Buy milk @2026-10-20\n"
+    );
+    clean_up(&path);
+}
+
+#[test]
+fn enter_in_a_row_saves_and_esc_goes_back_to_the_line_without_that_rows_change() {
+    let text = "# Work\n- [ ] Ship the fix @2026-10-17\n";
+    let (mut app, path) = app_with_task_file("rows-esc", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    press(&mut app, KeyCode::Char('e'));
+    // Esc in a row: what was typed there is dropped, the editor stays open on the typed line
+    press(&mut app, KeyCode::Tab);
+    type_text(&mut app, " today");
+    assert_eq!(typed(&app), "- [ ] Ship the fix today");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(row(&app), None);
+    assert_eq!(typed(&app), "- [ ] Ship the fix");
+    assert!(app.editor().is_some());
+    // Enter in a row: what was typed there is kept and the item is saved
+    press(&mut app, KeyCode::Tab);
+    type_text(&mut app, " today");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor().is_none());
+    assert_eq!(read(), "# Work\n- [ ] Ship the fix today @2026-10-17\n");
+    // A calendar's editor has no rows: Tab does nothing
+    app.focus = Focus::Side;
+    press(&mut app, KeyCode::Char('e'));
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), None);
+    assert_eq!(app.editor().map(Editor::rows), Some(Vec::new()));
+    clean_up(&path);
+}
+
+/// The names in the editor's open list, best match first
+fn list(app: &App) -> Vec<String> {
+    let Some(editor) = app.editor() else {
+        return Vec::new();
+    };
+    let names = editor.list_names();
+    editor
+        .suggestions()
+        .unwrap_or_default()
+        .iter()
+        .map(|found| names[found.index].clone())
+        .collect()
+}
+
+#[test]
+fn the_plus_row_adds_a_field_of_the_picked_kind() {
+    let text = "# Work\n- [ ] Ship the fix @2026-10-17\n- [ ] Other status:waiting\n";
+    let (mut app, path) = app_with_task_file("rows-add", text);
+    let read = || std::fs::read_to_string(&path).expect("read");
+    press(&mut app, KeyCode::Char('e'));
+    // Shift+Tab from the typed line: the last row, 「+」; it lists what the line does not have: a priority
+    // (it has a date), then `owner` and `order`, then the keys the file uses
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), Some(EditorRow::Add));
+    assert_eq!(list(&app), ["優先度", "owner", "order", "status"]);
+    // Typing looks for a kind; Enter: a row for it has the keyboard, and the line gets the field once it has
+    // a value
+    // (what is typed is listed too when it could be a new key: `ord`)
+    type_text(&mut app, "ord");
+    assert_eq!(list(&app), ["order", "ord"]);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), Some(field_row(0, "order")));
+    assert_eq!(typed(&app), "- [ ] Ship the fix");
+    type_text(&mut app, "2");
+    assert_eq!(typed(&app), "- [ ] Ship the fix order:2");
+    // Tab: the calendar, then 「+」 again (`order` is no longer listed); a key that is not listed can be typed
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(row(&app), Some(EditorRow::Calendar));
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(list(&app), ["優先度", "owner", "status"]);
+    type_text(&mut app, "due");
+    assert_eq!(list(&app), ["due"]);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), Some(field_row(1, "due")));
+    type_text(&mut app, "2026-10-20");
+    assert_eq!(typed(&app), "- [ ] Ship the fix order:2 due:2026-10-20");
+    // Something that cannot be a key lists nothing, and Enter does nothing
+    // (Shift+Tab from `due`: `order`, the date; then the title, the typed line, and 「+」)
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(row(&app), Some(EditorRow::Add));
+    type_text(&mut app, "Due date");
+    assert_eq!(list(&app), Vec::<String>::new());
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), Some(EditorRow::Add));
+    // The first one listed is a priority: its row goes after the date's
+    for _ in 0..8 {
+        press(&mut app, KeyCode::Backspace);
+    }
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Priority)));
+    type_text(&mut app, "!!!");
+    press(&mut app, KeyCode::Enter);
+    assert!(app.editor().is_none());
+    assert_eq!(
+        read(),
+        "# Work\n- [ ] Ship the fix order:2 due:2026-10-20 !!! @2026-10-17\n- [ ] Other status:waiting\n"
+    );
+    // The tasks page, an item without a date: a date is listed first, and its row starts as today
+    app.set_view(super::super::View::Tasks);
+    app.tasks_line = Some(3);
+    press(&mut app, KeyCode::Char('e'));
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(list(&app), ["日期", "優先度", "owner", "order", "due"]);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    assert_eq!(typed(&app), "- [ ] Other status:waiting @2026-10-17");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        read(),
+        "# Work\n- [ ] Ship the fix order:2 due:2026-10-20 !!! @2026-10-17\n- [ ] Other status:waiting @2026-10-17\n"
+    );
+    clean_up(&path);
+}
+
+#[test]
+fn the_calendar_row_picks_the_calendar_the_item_goes_into() {
+    let text =
+        "# Work\n- [ ] Ship the fix @2026-10-17\n# Life\n- [ ] Buy milk @2026-10-20\n## Home\n";
+    let (mut app, path) = app_with_task_file("rows-calendar", text);
+    press(&mut app, KeyCode::Char('e'));
+    // Tab three times: the title, the date, the calendar; its list is open on the calendar it is in
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Tab);
+    }
+    assert_eq!(row(&app), Some(EditorRow::Calendar));
+    assert_eq!(list(&app), ["Work", "Life", "Life > Home"]);
+    assert_eq!(app.editor().map(|editor| editor.hash_list.index), Some(0));
+    // Typing looks for a calendar; Enter picks it and gives the keyboard back to the typed line
+    type_text(&mut app, "hom");
+    assert_eq!(list(&app), ["Life > Home"]);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(row(&app), None);
+    assert_eq!(calendar(&app), Some("Life > Home".into()));
+    // Esc on the row leaves the calendar as it is
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Tab);
+    }
+    assert_eq!(app.editor().map(|editor| editor.hash_list.index), Some(2));
+    type_text(&mut app, "wor");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(row(&app), None);
+    assert_eq!(calendar(&app), Some("Life > Home".into()));
+    // Enter saves: the item moves there
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "# Work\n# Life\n- [ ] Buy milk @2026-10-20\n## Home\n- [ ] Ship the fix @2026-10-17\n"
+    );
+    clean_up(&path);
+}

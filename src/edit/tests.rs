@@ -1244,3 +1244,149 @@ fn set_orders_writes_each_items_place_on_its_day_into_its_line() {
         Err(Changed)
     );
 }
+
+#[test]
+fn set_part_changes_one_part_of_a_line_and_leaves_the_rest() {
+    let field = |index: usize, key: &str| Part::Field {
+        index,
+        key: key.to_string(),
+    };
+    // (the line, the part, its new value, what the line becomes; `None` = it would not read that way)
+    let cases: Vec<(&str, Part, &str, Option<&str>)> = vec![
+        // The title: replaced where it was
+        (
+            "- [ ] Ship !! @2026-10-14",
+            Part::Title,
+            "Ship the fix",
+            Some("- [ ] Ship the fix !! @2026-10-14"),
+        ),
+        (
+            "- [x] owner:Sam Fix  export status:waiting ^pay-1",
+            Part::Title,
+            "Fix the export",
+            Some("- [x] owner:Sam Fix the export status:waiting ^pay-1"),
+        ),
+        (
+            "- Lunch @2026-10-14 12:30",
+            Part::Title,
+            "",
+            Some("- @2026-10-14 12:30"),
+        ),
+        // A title that would read as something else is refused
+        ("- [ ] Ship", Part::Title, "Ship owner:Sam", None),
+        ("- [ ] Ship", Part::Title, "Ship @2026-10-14", None),
+        ("- [ ] Ship", Part::Title, "Ship !!", None),
+        // The date: with its time; a new one at the end, before a block id
+        (
+            "- [ ] Ship !! @2026-10-14 09:00 ^pay-1",
+            Part::Date,
+            "2026-10-20",
+            Some("- [ ] Ship !! @2026-10-20 ^pay-1"),
+        ),
+        (
+            "- [ ] Ship owner:Sam ^pay-1",
+            Part::Date,
+            "@2026-10-20 14:30",
+            Some("- [ ] Ship owner:Sam @2026-10-20 14:30 ^pay-1"),
+        ),
+        (
+            "- Trip @2026-10-14",
+            Part::Date,
+            "2026-10-20..2026-10-25",
+            Some("- Trip @2026-10-20..2026-10-25"),
+        ),
+        (
+            "  - [ ] Ship @2026-10-14 09:00",
+            Part::Date,
+            "",
+            Some("  - [ ] Ship"),
+        ),
+        // Not a date (yet): refused
+        ("- [ ] Ship @2026-10-14", Part::Date, "2026-10-2", None),
+        ("- [ ] Ship @2026-10-14", Part::Date, "2026-13-01", None),
+        (
+            "- [ ] Ship @2026-10-14",
+            Part::Date,
+            "2026-10-20 25:00",
+            None,
+        ),
+        ("- [ ] Ship @2026-10-14", Part::Date, "2026-10-20 9", None),
+        ("- [ ] Ship @2026-10-14", Part::Date, "tomorrow", None),
+        // The priority: a new one before the date
+        (
+            "- [ ] Ship owner:Sam @2026-10-14",
+            Part::Priority,
+            "!!",
+            Some("- [ ] Ship owner:Sam !! @2026-10-14"),
+        ),
+        (
+            "- [ ] Ship ! @2026-10-14",
+            Part::Priority,
+            "!!!",
+            Some("- [ ] Ship !!! @2026-10-14"),
+        ),
+        (
+            "- [ ] Ship ! @2026-10-14",
+            Part::Priority,
+            "",
+            Some("- [ ] Ship @2026-10-14"),
+        ),
+        ("- [ ] Ship", Part::Priority, "!", Some("- [ ] Ship !")),
+        ("- [ ] Ship", Part::Priority, "high", None),
+        ("- [ ] Ship", Part::Priority, "!!!!", None),
+        // A field the line has: its value changes, its key stays (the key given does not count)
+        (
+            "- [ ] Ship owner:Sam status:waiting !! @2026-10-14",
+            field(1, "x"),
+            "done",
+            Some("- [ ] Ship owner:Sam status:done !! @2026-10-14"),
+        ),
+        (
+            "- [ ] Ship created:2026-10-01 09:12 owner:Sam",
+            field(0, "created"),
+            "2026-10-02 10:00",
+            Some("- [ ] Ship created:2026-10-02 10:00 owner:Sam"),
+        ),
+        (
+            "- [ ] Ship created:2026-10-01 09:12 owner:Sam",
+            field(0, "created"),
+            "",
+            Some("- [ ] Ship owner:Sam"),
+        ),
+        ("- [ ] Ship owner:Sam", field(0, "owner"), "Sam Lee", None),
+        ("- [ ] Ship owner:Sam", field(0, "owner"), "/dev", None),
+        // A new field: after the other fields, else before the priority, the date or the block id
+        (
+            "- [ ] Ship owner:Sam !! @2026-10-14",
+            field(1, "order"),
+            "2",
+            Some("- [ ] Ship owner:Sam order:2 !! @2026-10-14"),
+        ),
+        (
+            "- [ ] Ship !! @2026-10-14",
+            field(0, "owner"),
+            "Kim",
+            Some("- [ ] Ship owner:Kim !! @2026-10-14"),
+        ),
+        (
+            "- Note ^id-1",
+            field(0, "owner"),
+            "Kim",
+            Some("- Note owner:Kim ^id-1"),
+        ),
+        ("- Note", field(0, "owner"), "Kim", Some("- Note owner:Kim")),
+        ("- Note", field(0, "owner"), "", Some("- Note")),
+        // Not a key, or an index past the next free one
+        ("- Note", field(0, "Owner"), "Kim", None),
+        ("- Note", field(2, "owner"), "Kim", None),
+        // Not an item
+        ("Notes", Part::Title, "x", None),
+    ];
+    for (line, part, value, expected) in cases {
+        assert_eq!(
+            set_part(line, &part, value).as_deref(),
+            expected,
+            "{line:?} {part:?} {value:?}"
+        );
+    }
+}

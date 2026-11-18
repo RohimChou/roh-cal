@@ -8,7 +8,7 @@
 //! Every change checks first: if the line is not what was read (e.g. it was just edited in Obsidian),
 //! nothing is changed and `Changed` is returned
 
-use crate::tasks::{self, Heading, HeadingLine, Item, Mark, Priority, WarningKind};
+use crate::tasks::{self, Heading, HeadingLine, Item, Mark, Priority, Role, WarningKind};
 use jiff::{ToSpan, civil::Date};
 
 /// The line differs from when it was read (edited elsewhere, a line added above, the file got shorter),
@@ -29,6 +29,9 @@ pub enum Problem {
     EmptyName,
     /// Another calendar already has this name (headings with the same name count as one calendar)
     NameTaken,
+    /// What is typed in a row of the editor is not what that part can be (see `set_part`), e.g. `2026-10`
+    /// for the date
+    NotRead(Part),
 }
 
 /// Where in the file the added line goes
@@ -1053,6 +1056,145 @@ fn with_order(line: &str, order: Option<u32>) -> String {
         Some((_, &(start, _))) => format!("{}{new} {}", &line[..start], &line[start..]),
         None => format!("{} {new}", line.trim_end()),
     }
+}
+
+/// One part of an item's line that the editor's rows change on their own (`set_part`)
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// The title: the words that are nothing else
+    Title,
+    /// The date, with its time: `@2026-10-14 10:00`, `@2026-10-20..2026-10-25`
+    Date,
+    /// The priority: `!`, `!!` or `!!!`
+    Priority,
+    /// The `key:value` field with this index among the line's fields (`Item::fields`); an index right after
+    /// the last one is a new field, with this key (for a field the line has, its own key counts)
+    Field { index: usize, key: String },
+}
+
+/// An item's line with one part set to `value`, the rest of the line as it was (runs of blanks between its
+/// words become one): the part's words are replaced where its first word was; a part the line did not have
+/// goes where the spec's convention puts it (a field after the other fields, before the priority and the
+/// date; the priority before the date; the date at the end, before a block id). An empty `value` takes the
+/// part out. `value` is the part without its mark: `2026-10-14 10:00` for the date (a `@` in front is fine
+/// too), `Sam` for a field.
+///
+/// `None` when the new line would not read that way: `value` is not what the part can be (a date that does
+/// not exist, a priority other than `!` `!!` `!!!`, a field value with a blank in it), or it changes another
+/// part (a title with `owner:Sam` in it); also when `line` is not an item
+///
+/// E.g. `- [ ] Ship !! @2026-10-14`: the title `Ship the fix` → `- [ ] Ship the fix !! @2026-10-14`; a new
+/// field `owner` = `Sam` → `- [ ] Ship owner:Sam !! @2026-10-14`; the date `` → `- [ ] Ship !!`
+pub fn set_part(line: &str, part: &Part, value: &str) -> Option<String> {
+    let trimmed = line.trim_start();
+    let indent = &line[..line.len() - trimmed.len()];
+    let (start, text) = tasks::split_box(trimmed)?;
+    let before = tasks::parse(trimmed).items.into_iter().next()?;
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let roles = tasks::word_roles(text);
+    let owned = |role: Role| match part {
+        Part::Title => role == Role::Title,
+        Part::Date => matches!(role, Role::Date | Role::Time),
+        Part::Priority => role == Role::Priority,
+        Part::Field { index, .. } => role == Role::Field(*index),
+    };
+    let find = |wanted: &dyn Fn(Role) -> bool| roles.iter().position(|&role| wanted(role));
+
+    // The words the part becomes, the first one with its mark
+    let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut new: Vec<String> = value.split(' ').map(str::to_string).collect();
+    if value.is_empty() {
+        new.clear();
+    }
+    if let Some(first) = new.first_mut() {
+        match part {
+            Part::Date => *first = format!("@{}", first.trim_start_matches('@')),
+            Part::Field { index, key } => {
+                let key = before.fields.get(*index).map_or(key, |field| &field.key);
+                *first = format!("{key}:{first}");
+            }
+            Part::Title | Part::Priority => {}
+        }
+    }
+    // Where they go: where the part's first word was, else by the convention
+    let block_id = |role| role == Role::BlockId;
+    let at = find(&owned).or_else(|| match part {
+        Part::Title => Some(0),
+        Part::Field { .. } => roles
+            .iter()
+            .rposition(|role| matches!(role, Role::Field(_)))
+            .map(|last| last + 1)
+            .or_else(|| find(&|role| matches!(role, Role::Priority | Role::Date | Role::BlockId))),
+        Part::Priority => find(&|role| matches!(role, Role::Date | Role::BlockId)),
+        Part::Date => find(&block_id),
+    });
+    let at = at.unwrap_or(words.len());
+    let mut rebuilt: Vec<&str> = Vec::new();
+    for (index, (&word, &role)) in words.iter().zip(&roles).enumerate() {
+        if index == at {
+            rebuilt.extend(new.iter().map(String::as_str));
+        }
+        if !owned(role) {
+            rebuilt.push(word);
+        }
+    }
+    if at >= words.len() {
+        rebuilt.extend(new.iter().map(String::as_str));
+    }
+    let result = format!("{indent}{start}{}", rebuilt.join(" "));
+    let result = result.trim_end().to_string();
+
+    // It must read back as the same item with only this part changed
+    let parsed = tasks::parse(result.trim_start());
+    if !parsed.warnings.is_empty() {
+        return None;
+    }
+    let after = parsed.items.into_iter().next()?;
+    let mut expected = before;
+    match part {
+        Part::Title => expected.title = value,
+        Part::Date => {
+            if after.date.is_some() == value.is_empty() {
+                return None;
+            }
+            (expected.date, expected.end, expected.time) = (after.date, after.end, after.time);
+        }
+        Part::Priority => {
+            expected.priority = Priority::from_word(&value);
+            if expected.priority.is_none() != value.is_empty() {
+                return None;
+            }
+        }
+        Part::Field { index, key } => {
+            let count = expected.fields.len();
+            if *index > count {
+                return None;
+            }
+            match (*index < count, value.is_empty()) {
+                (true, true) => {
+                    expected.fields.remove(*index);
+                }
+                (true, false) => expected.fields[*index].value = value,
+                (false, true) => {}
+                (false, false) => expected.fields.push(tasks::Field {
+                    key: key.clone(),
+                    value,
+                }),
+            }
+        }
+    }
+    let parts = |item: &Item| {
+        (
+            item.kind,
+            item.done,
+            item.in_progress,
+            item.title.clone(),
+            (item.date, item.end, item.time),
+            item.priority,
+            item.fields.clone(),
+        )
+    };
+    (parts(&after) == parts(&expected)).then_some(result)
 }
 
 /// Where `word` first appears in `line` as a whole word (whitespace or line start / end on both sides)

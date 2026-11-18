@@ -1404,24 +1404,26 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
     app.handle_key(KeyEvent::from(KeyCode::Char('e')));
     // 70 × 13 (main view 70 × 11, under the tab bar): the edit box is in the middle, 2 cells from each
     // side (x 2-67), as tall as what is in it: the typed text, a blank row, what it reads as (title,
-    // date), a blank row, the hint row; with a blank row above and below and the border, 10 tall at
-    // y 1 + (11 − 10) / 2 = 1
+    // date) and the 「+」 row, a blank row, the hint row; with a blank row above and below and the border,
+    // 11 tall at y 1
     app.screen = Rect::new(0, 0, 70, 13);
     let mut terminal = draw_app(&mut app, 70, 13);
     let area = editor_area(&app);
-    assert_eq!(area, Rect::new(2, 1, 66, 10));
+    assert_eq!(area, Rect::new(2, 1, 66, 11));
     let rows = area_rows(terminal.backend().buffer(), area);
     let trimmed = |row: &String| row.trim_end_matches([' ', '│']).to_string();
     assert!(rows[0].starts_with("╭ 編輯事項 ─"), "{}", rows[0]);
     assert!(rows[0].ends_with("─╮"));
     assert_eq!(
-        rows.iter().map(trimmed).collect::<Vec<_>>()[1..9],
+        rows.iter().map(trimmed).collect::<Vec<_>>()[1..10],
         [
             "",
             "│  - [ ] Pick up the cake 🎂 @17:30",
             "",
             "│  標題  Pick up the cake 🎂",
             "│  日期  2026/10/16（五） 17:30",
+            // The last row adds a field
+            "│  +     新增欄位",
             "",
             // What can be typed: today's date, a time, the priorities (no `#`: the file has no calendar)
             "│  語法：@2026-10-17 日期 | @10:00 時間 | ! !! !!! 優先度",
@@ -1429,9 +1431,9 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
         ]
     );
     assert!(
-        rows[9].starts_with("╰ Enter 存檔 | Esc 取消 ─"),
+        rows[10].starts_with("╰ Tab 換欄 | Enter 存檔 | Esc 取消 ─"),
         "{}",
-        rows[9]
+        rows[10]
     );
     // The item is on the selected day (choosing it in the agenda selected 10/16), so its date is left
     // out and the time stays as @17:30. The cursor is right after the typed text, at box x 2 + border
@@ -1444,8 +1446,8 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
     let theme = Theme::default();
     assert_eq!(terminal.backend().buffer()[(5, 5)].fg, theme.muted);
     assert_eq!(terminal.backend().buffer()[(11, 5)].fg, theme.text);
-    // A time that does not exist: it stays in the title as text, and a red row says what is wrong; the
-    // box grows by that row (11 tall, y 1)
+    // A time that does not exist: it stays in the title as text, and a red row under the rows says what is
+    // wrong; one row too many for the blank rows above and below: 10 tall, y 1
     for code in [
         KeyCode::Backspace,
         KeyCode::Backspace,
@@ -1456,14 +1458,14 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
     }
     let terminal = draw_app(&mut app, 70, 13);
     let area = editor_area(&app);
-    assert_eq!(area, Rect::new(2, 1, 66, 11));
+    assert_eq!(area, Rect::new(2, 1, 66, 10));
     let rows = area_rows(terminal.backend().buffer(), area);
-    assert_eq!(trimmed(&rows[4]), "│  標題  Pick up the cake 🎂 17:99");
+    assert_eq!(trimmed(&rows[3]), "│  標題  Pick up the cake 🎂 17:99");
     assert_eq!(trimmed(&rows[6]), "│  17:99：沒有這個時間");
     assert_eq!(terminal.backend().buffer()[(5, 7)].fg, theme.error);
     // Adding: the calendar it goes into (日曆), the title field blank; the hint row wraps (it
     // does not fit 62 cells), the next line under the first thing; too tall for the blank rows above and
-    // below: 10 tall at y 1
+    // below: 11 tall at y 1
     let mut app = App::new(
         Lang::ZhTw,
         date(2026, 10, 17),
@@ -1474,17 +1476,18 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
     app.screen = Rect::new(0, 0, 70, 13);
     let terminal = draw_app(&mut app, 70, 13);
     let area = editor_area(&app);
-    assert_eq!(area, Rect::new(2, 1, 66, 10));
+    assert_eq!(area, Rect::new(2, 1, 66, 11));
     let rows = area_rows(terminal.backend().buffer(), area);
     assert!(rows[0].starts_with("╭ 新增事項 ─"), "{}", rows[0]);
     assert_eq!(
-        rows.iter().map(trimmed).collect::<Vec<_>>()[1..9],
+        rows.iter().map(trimmed).collect::<Vec<_>>()[1..10],
         [
             "│  - [ ]",
             "",
             "│  標題",
             "│  日期  2026/10/17（六）",
             "│  日曆  Work > SFAP",
+            "│  +     新增欄位",
             "",
             "│  語法：@2026-10-17 日期 | @10:00 時間 | ! !! !!! 優先度",
             "│        #名字 日曆",
@@ -1495,8 +1498,8 @@ fn the_editor_shows_the_line_and_what_it_reads_as() {
 #[test]
 fn typing_a_priority_colors_the_line_and_its_word_in_the_preview_right_away() {
     use ratatui::crossterm::event::{KeyCode, KeyEvent};
-    // Adding at 80 × 25 with a priority: the box is (2, 7, 76, 11) (title, date, priority, then the hint row),
-    // the typed text on row 9 from x 5; the fields on rows 11-13, the hint row on row 15
+    // Adding at 80 × 25 with a priority: the box is (2, 6, 76, 12) (title, date, priority, 「+」, then the hint row),
+    // the typed text on row 8 from x 5; the fields on rows 10-12, 「+」 on row 13, the hint row on row 15
     let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
     app.handle_key(KeyEvent::from(KeyCode::Char('a')));
     let type_text = |app: &mut App, text: &str| {
@@ -1515,25 +1518,25 @@ fn typing_a_priority_colors_the_line_and_its_word_in_the_preview_right_away() {
     // No title yet (it cannot be saved), but `!!!` already: the typed text is red
     type_text(&mut app, "!!!");
     let terminal = draw_app(&mut app, 80, 25);
-    assert_eq!(terminal.backend().buffer()[(5, 9)].symbol(), "-");
-    assert_eq!(terminal.backend().buffer()[(5, 9)].fg, theme.priority_high);
+    assert_eq!(terminal.backend().buffer()[(5, 8)].symbol(), "-");
+    assert_eq!(terminal.backend().buffer()[(5, 8)].fg, theme.priority_high);
     // With a title: the priority field says 高 in red, its label muted; the title in the text color
     type_text(&mut app, " Pay the fine");
     let terminal = draw_app(&mut app, 80, 25);
     let buffer = terminal.backend().buffer();
-    assert_eq!(buffer[(5, 9)].fg, theme.priority_high);
-    assert_eq!(color_of(buffer, 13, "高"), Some(theme.priority_high));
-    assert_eq!(color_of(buffer, 13, "優"), Some(theme.muted));
-    assert_eq!(color_of(buffer, 11, "P"), Some(theme.text));
+    assert_eq!(buffer[(5, 8)].fg, theme.priority_high);
+    assert_eq!(color_of(buffer, 12, "高"), Some(theme.priority_high));
+    assert_eq!(color_of(buffer, 12, "優"), Some(theme.muted));
+    assert_eq!(color_of(buffer, 10, "P"), Some(theme.text));
     // In the typed text, `!!!` is in italics, the title is not
-    let italic_on_9 = |symbol: &str| {
+    let italic_on_8 = |symbol: &str| {
         (0..80)
-            .map(|x| &buffer[(x, 9)])
+            .map(|x| &buffer[(x, 8)])
             .find(|cell| cell.symbol() == symbol)
             .map(|cell| cell.modifier.contains(Modifier::ITALIC))
     };
-    assert_eq!(italic_on_9("!"), Some(true));
-    assert_eq!(italic_on_9("P"), Some(false));
+    assert_eq!(italic_on_8("!"), Some(true));
+    assert_eq!(italic_on_8("P"), Some(false));
     // The hint row: `! !! !!!` each in its priority's color, what to type in blue (the help page's section color), the labels
     // muted, a `|` in the dimmer line color between two
     let marks: Vec<Color> = (0..80)
@@ -1550,8 +1553,8 @@ fn typing_a_priority_colors_the_line_and_its_word_in_the_preview_right_away() {
     assert_eq!(color_of(buffer, 15, "@"), Some(theme.help_section));
     assert_eq!(color_of(buffer, 15, "日"), Some(theme.muted));
     assert_eq!(color_of(buffer, 15, "|"), Some(theme.line));
-    // `!!` instead: orange; no `!`: the normal text color, no priority field (the box is a row shorter: the
-    // fields on rows 11-12, the hint row on row 14)
+    // `!!` instead: orange; no `!`: the normal text color, no priority field (the box is a row shorter, 11
+    // tall at y 7: the typed text on row 9, the fields on rows 11-12)
     app.handle_key(KeyEvent::from(KeyCode::Home));
     for _ in 0..6 {
         app.handle_key(KeyEvent::from(KeyCode::Right));
@@ -1559,8 +1562,8 @@ fn typing_a_priority_colors_the_line_and_its_word_in_the_preview_right_away() {
     app.handle_key(KeyEvent::from(KeyCode::Delete));
     let terminal = draw_app(&mut app, 80, 25);
     let buffer = terminal.backend().buffer();
-    assert_eq!(buffer[(5, 9)].fg, theme.priority_medium);
-    assert_eq!(color_of(buffer, 13, "中"), Some(theme.priority_medium));
+    assert_eq!(buffer[(5, 8)].fg, theme.priority_medium);
+    assert_eq!(color_of(buffer, 12, "中"), Some(theme.priority_medium));
     for _ in 0..2 {
         app.handle_key(KeyEvent::from(KeyCode::Delete));
     }
@@ -1708,19 +1711,19 @@ fn the_editor_sits_in_the_middle_like_the_day_popup_and_a_click_outside_cancels(
         editor_area(app)
     };
     // In the middle of the main view (below the tab bar, above the key hints), like the day popup;
-    // inside: the typed text, a blank row, title and date, a blank row, the hint row. 80 × 25 (main view
-    // 80 × 23 from y 1): 76 wide (2 cells from each side), 10 tall with the blank rows above and below, top
-    // at 1 + (23 − 10) / 2 = 7
-    assert_eq!(at(&mut app, 80, 25), Rect::new(2, 7, 76, 10));
+    // inside: the typed text, a blank row, title, date and the 「+」 row, a blank row, the hint row. 80 × 25
+    // (main view 80 × 23 from y 1): 76 wide (2 cells from each side), 11 tall with the blank rows above and
+    // below, top at 1 + (23 − 11) / 2 = 7
+    assert_eq!(at(&mut app, 80, 25), Rect::new(2, 7, 76, 11));
     // With the side menu (122 × 31: 22 cells wide), in the middle of what is right of it: the main view is
-    // 100 × 29 from (22, 1) → x 22 + (100 − 80) / 2 = 32, y 1 + (29 − 10) / 2 = 10; 200 × 51: at most 80
+    // 100 × 29 from (22, 1) → x 22 + (100 − 80) / 2 = 32, y 1 + (29 − 11) / 2 = 10; 200 × 51: at most 80
     // wide
-    assert_eq!(at(&mut app, 122, 31), Rect::new(32, 10, 80, 10));
-    assert_eq!(at(&mut app, 200, 51), Rect::new(71, 20, 80, 10));
-    // Narrower than 30: the whole width, the hint row wraps onto 3 lines (27 cells inside): 12 tall;
+    assert_eq!(at(&mut app, 122, 31), Rect::new(32, 10, 80, 11));
+    assert_eq!(at(&mut app, 200, 51), Rect::new(71, 20, 80, 11));
+    // Narrower than 30: the whole width, the hint row wraps onto 3 lines (27 cells inside): 13 tall;
     // too short for the blank rows above and below (80 × 7: 5 rows between the tab bar and the key
     // hints): 5 tall
-    assert_eq!(at(&mut app, 29, 25), Rect::new(0, 6, 29, 12));
+    assert_eq!(at(&mut app, 29, 25), Rect::new(0, 6, 29, 13));
     assert_eq!(at(&mut app, 80, 7), Rect::new(2, 1, 76, 5));
     app.screen = Rect::new(0, 0, 80, 25);
     let click = |app: &mut App, column: u16, row: u16| {
@@ -1857,12 +1860,16 @@ fn the_hash_list_opens_under_the_hash_and_takes_clicks() {
     let rows = area_rows(terminal.backend().buffer(), editor_area(&app));
     assert!(rows[0].starts_with("╭ Edit item ─"), "{}", rows[0]);
     assert_eq!(rows[6].trim_end_matches([' ', '│']), "│  Calendar  Work");
+    assert_eq!(
+        rows[7].trim_end_matches([' ', '│']),
+        "│  +         add a field"
+    );
     assert!(
-        rows[9]
+        rows[10]
             .trim_end_matches([' ', '│'])
             .ends_with("#name calendar"),
         "{}",
-        rows[9]
+        rows[10]
     );
     // More than 8 calendars: 8 rows, scrolled so the chosen one (the last) shows at the bottom
     let text: String = (0..10)
@@ -6281,4 +6288,110 @@ fn the_day_popup_lists_a_days_numbered_items_first_with_their_number() {
     assert_eq!(cell("3 Reply", 0).modifier, badge);
     assert_eq!(cell("3 Reply", 1).modifier, Modifier::empty());
     assert!(cell("Reply", 0).modifier.contains(Modifier::CROSSED_OUT));
+}
+
+#[test]
+fn the_editors_row_that_has_the_keyboard_is_lit_and_holds_the_cursor() {
+    use crate::app::EditorRow;
+    use crate::edit::Part;
+    use crate::test_utils::mouse;
+    use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEventKind};
+    // 80 × 25, editing an item with a date, an owner and a calendar: the rows are the title, the date,
+    // `owner`, the calendar and 「+」; with the hint row on two lines the box is 14 tall at y 1 + (23 − 14) / 2
+    // = 5, x 2. Inside (x 4, y 7): the typed text on row 7, the rows on rows 9 to 13; the labels start at x 5
+    // and are 8 + 2 wide (「Calendar」), so the values start at x 15
+    let mut app = App::new(
+        Lang::En,
+        date(2026, 10, 17),
+        crate::tasks::parse("# Work\n- [ ] Ship the fix owner:Sam @2026-10-16\n").items,
+    );
+    app.screen = Rect::new(0, 0, 80, 25);
+    let press = |app: &mut App, code| app.handle_key(KeyEvent::from(code));
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Char('e'));
+    assert_eq!(editor_area(&app), Rect::new(2, 5, 76, 14));
+    let theme = Theme::default();
+    // Tab three times: `owner` has the keyboard. Its row is on the selection background from border to
+    // border, its label in the focus color and bold, and the cursor is after its value
+    for _ in 0..3 {
+        press(&mut app, KeyCode::Tab);
+    }
+    let mut terminal = draw_app(&mut app, 80, 25);
+    assert_eq!(
+        terminal.get_cursor_position().expect("cursor"),
+        Position::new(18, 11)
+    );
+    let buffer = terminal.backend().buffer();
+    for x in 4..76 {
+        assert_eq!(buffer[(x, 11)].bg, theme.selection, "x {x}");
+        assert_ne!(buffer[(x, 10)].bg, theme.selection, "x {x}");
+    }
+    assert_eq!(buffer[(5, 11)].symbol(), "o");
+    assert_eq!(buffer[(5, 11)].fg, theme.focus);
+    assert!(buffer[(5, 11)].modifier.contains(Modifier::BOLD));
+    assert_eq!(buffer[(5, 10)].fg, theme.muted);
+    assert_eq!(buffer[(15, 11)].symbol(), "S");
+    assert_eq!(buffer[(15, 11)].fg, theme.text);
+    // A value that cannot be a field's (a blank in it): in the error color, a red line under the rows says
+    // why, and the typed text keeps the old value
+    for c in " Lee".chars() {
+        press(&mut app, KeyCode::Char(c));
+    }
+    let terminal = draw_app(&mut app, 80, 25);
+    let buffer = terminal.backend().buffer();
+    assert_eq!(buffer[(15, 11)].fg, theme.error);
+    assert_eq!(buffer[(19, 11)].symbol(), "L");
+    let rows = text_rows(buffer);
+    assert!(
+        rows[7].contains("- [ ] Ship the fix owner:Sam"),
+        "{}",
+        rows[7]
+    );
+    assert!(
+        rows[14].contains("A field's value is one word, without spaces"),
+        "{}",
+        rows[14]
+    );
+    // A click on another row does not take the keyboard away while that stands
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 20, 10);
+    let row = |app: &App| {
+        app.editor()
+            .and_then(|editor| editor.cell.as_ref().map(|cell| cell.row.clone()))
+    };
+    assert!(matches!(
+        row(&app),
+        Some(EditorRow::Part(Part::Field { index: 0, .. }))
+    ));
+    // Fixed: a click on the date's row gives it the keyboard, a click on the typed text gives it back
+    for _ in 0..4 {
+        press(&mut app, KeyCode::Backspace);
+    }
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 20, 10);
+    assert_eq!(row(&app), Some(EditorRow::Part(Part::Date)));
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 20, 7);
+    assert_eq!(row(&app), None);
+    // A click on 「+」 (row 13): its list hangs under the row from the value's column (its border one cell
+    // left of it), listing what the line does not have; a click on `order` gives a new row the keyboard
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 6, 13);
+    assert_eq!(row(&app), Some(EditorRow::Add));
+    let list = Rect::new(14, 14, 26, 4);
+    assert_eq!(
+        app.editor().and_then(|editor| hash_list_area(&app, editor)),
+        Some((list, 0))
+    );
+    let terminal = draw_app(&mut app, 80, 25);
+    assert_eq!(
+        area_rows(terminal.backend().buffer(), list),
+        [
+            "╭────────────────────────╮",
+            "│ Priority               │",
+            "│ order                  │",
+            "╰ Enter pick | Esc close ╯",
+        ]
+    );
+    mouse(&mut app, MouseEventKind::Down(MouseButton::Left), 20, 16);
+    assert!(matches!(
+        row(&app),
+        Some(EditorRow::Part(Part::Field { index: 1, .. }))
+    ));
 }
