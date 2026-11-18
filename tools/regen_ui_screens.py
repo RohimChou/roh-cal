@@ -62,6 +62,8 @@ PLAN = {
     "the_agenda_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "80", "18", "2026-10-14"], "fields.md", {})],
     "the_week_view_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "80", "25", "2026-10-11"], "fields.md", {"LAYOUT": "4"})],
     "the_tasks_page_shows_the_owner_and_the_body_mark_after_a_title": [(["en", "70", "22", "2026-10-17"], "fields.md", {"LAYOUT": "3", "EXPANDED": "2"})],
+    "the_week_view_writes_each_calendars_short_name_before_its_items": [(["en", "100", "29", "2026-10-12"], "short.md", {"LAYOUT": "4"})],
+    "the_agenda_writes_each_calendars_short_name_after_the_date": [(["en", "96", "18", "2026-10-12"], "short.md", {})],
     "the_week_view_slides_a_day_at_its_edges": [(["en", "80", "17", "2026-10-11", "2026-10-11"], "month.md", {"LAYOUT": "4"}), (["en", "80", "17", "2026-10-18", "2026-10-12"], "month.md", {"LAYOUT": "4"}), (["en", "80", "17", "2026-10-25", "2026-10-19"], "month.md", {"LAYOUT": "4"})],
 }
 

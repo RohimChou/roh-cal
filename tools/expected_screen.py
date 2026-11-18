@@ -228,6 +228,29 @@ def calendar_paths(text):
     return by_line, heading_lines
 
 
+def calendar_shorts(text):
+    """The short name of each line's calendar as the lists write it (spec rule 4d): the first `short:<name>`
+    word among the headings with that line's path (a calendar with several headings shares it; the calendars
+    inside it do not get it), cut to 8 cells; "" when the calendar has none.
+    Returns {line number from 1: short name}"""
+    paths, heading_lines = calendar_paths(text)
+    lines = text.splitlines()
+    first = {}
+    for n in sorted(heading_lines):
+        names = [short_word(w) for w in lines[n - 1].split() if short_word(w)]
+        if names and paths[n] not in first:
+            first[paths[n]] = cut(names[0], 8)
+    return {n: first.get(path, "") for n, path in paths.items()}
+
+
+def short_cells(shorts, index):
+    """One item's cells in a list's short-name column: the short name of its calendar (`SHORT`), blanks up to
+    the widest one among `shorts` (those of every item in the list) and one more; "" when none of them has
+    one (no column)"""
+    column = max((width(s) for s in shorts), default=0)
+    return ljust(SHORT[index], column) + " " if column else ""
+
+
 def is_hidden(path, hidden):
     """Whether a calendar's items are hidden: it is unchecked (the calendars it is inside do not matter)"""
     return path in hidden
@@ -320,6 +343,7 @@ def with_body(text):
 
 AFTER = {}  # line index → what follows the item's title in the agenda, the week view (`read_items`)
 MARKERS = {}  # line index → what the item's line starts with in the day popup and the week view (`read_items`)
+SHORT = {}  # line index → the short name of the item's calendar, "" without one (`read_items`)
 
 
 def read_items(text, hidden):
@@ -331,6 +355,7 @@ def read_items(text, hidden):
     items = []
     paths, _ = calendar_paths(text)
     body = with_body(text)
+    shorts = calendar_shorts(text)
     for i, line in enumerate(text.splitlines()):
         m = re.match(r"\s*- (?:\[[ xX/]\] )?(.*?) @(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?(?: (\d{2}:\d{2}))?$", line)
         if m and not is_hidden(paths[i + 1], hidden):
@@ -340,6 +365,7 @@ def read_items(text, hidden):
             check = re.match(r"\s*- \[(.)\] ", line)
             MARKERS[i] = "∙ " if check is None else (BOX_ON if check.group(1) in "xX" else BOX_OFF)
             AFTER[i] = after_title(m.group(1).split(), i in body)
+            SHORT[i] = shorts[i + 1]
             items.append((datetime.date.fromisoformat(m.group(2)), m.group(4), title, i, end, in_progress))
     # By date, time (items without a time first), then file order
     items.sort(key=lambda it: (it[0], it[1] is not None, it[1] or "", it[3]))
@@ -476,8 +502,10 @@ def screen(lang, w, h, selected, first, skip, items, groups):
         _, time, title, index, _, _ = e[2]
         d = range_text(e[2])
         rest = (time + " " if time else "") + title + AFTER[index]
+        # The short-name column: as wide as the widest short name among the items listed in the same month
+        month = [SHORT[other[2][3]] for other in entries if (other[0].year, other[0].month) == (e[0].year, e[0].month)]
         # The chosen item (CHOSEN) only gets a background, which these text rows do not show
-        s = " " + rjust(d, 5) + " " + rest
+        s = " " + rjust(d, 5) + " " + short_cells(month, index) + rest
         return ljust(cut(s, colw), colw)
 
     rule = lambda thick: ("━" * 10 + "┿" + "━" * 29) if thick else ("─" * 10 + "┼" + "─" * 29)
@@ -848,7 +876,8 @@ def even_split(total, parts):
 def week_screen(lang, w, h, first, selected, items, groups):
     """The week view: side menu (only when wide enough) + 4 rows of 2 boxes, the 7 days from `first` row by
     row (left, then right) and the small calendar in the 8th + hints line. A box: its date on the top border
-    after 「─ 」 (and 「今天」 on today's), then one line per item 「 ◌ 10/16~18 09:00 title」 cut one cell
+    after 「─ 」 (and 「今天」 on today's), then one line per item 「 ◌ 10/16~18 09:00 title」 (the short name of
+    its calendar after the check box when a calendar of that day's items has one, see `short_cells`) cut one cell
     before the right border; when they do not fit, the last line says how many more, right-aligned"""
     t = TEXTS[lang]
     sw = side_width(t, groups) if w >= 120 and not SIDE_HIDDEN else 0
@@ -898,7 +927,9 @@ def week_screen(lang, w, h, first, selected, items, groups):
         if above:
             put(x + 1, y + 1, rjust(cut(t["day_above"](top), iw - 1), iw - 1))
         for r, it in enumerate(listed):
-            line = " " + MARKERS[it[3]] + (range_text(it) + " " if it[4] else "") + (it[1] + " " if it[1] else "") + it[2] + AFTER[it[3]]
+            # The short-name column: as wide as the widest short name among that day's items
+            short = short_cells([SHORT[other[3]] for other in on_day], it[3])
+            line = " " + MARKERS[it[3]] + short + (range_text(it) + " " if it[4] else "") + (it[1] + " " if it[1] else "") + it[2] + AFTER[it[3]]
             put(x + 1, y + 1 + r + above, cut(line, iw - 1))
         if below:
             rest = n - top - len(listed)

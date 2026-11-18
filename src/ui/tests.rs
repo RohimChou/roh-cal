@@ -5939,3 +5939,125 @@ fn the_editor_lists_each_field_under_its_key() {
         (theme.muted, theme.text)
     );
 }
+
+/// Calendars with short names (`short:API` in their headings), and ones without
+const SHORT_TASKS: &str = include_str!("../../testdata/short.md");
+
+/// An app with today 2026/10/17 selected and `SHORT_TASKS` as the task file
+fn short_app(lang: Lang) -> App {
+    let mut app = App::new(lang, date(2026, 10, 17), Vec::new());
+    app.set_items(crate::tasks::parse(SHORT_TASKS));
+    app
+}
+
+#[test]
+fn the_week_view_writes_each_calendars_short_name_before_its_items() {
+    // testdata/short.md: a column after the check boxes, as wide as the day's widest short name (at most 8
+    // cells: `Website-2026` and the 5 emoji are cut), blank for an item whose calendar has none (Read the
+    // mail); `Chores` gets `Home` from its second heading; a day without short names has no column (10/18)
+    let mut app = short_app(Lang::En);
+    (app.view, app.selected) = (View::Week, date(2026, 10, 12));
+    assert_eq!(
+        text_rows(draw_app(&mut app, 100, 29).backend().buffer()),
+        [
+            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "╭─ Mon 10/12 ────────────────────────────────────╮╭─ Tue 10/13 ────────────────────────────────────╮",
+            "│ ◌\u{a0}API      🚧 Build the refund API »           ││ ◌\u{a0}API Write the release notes                  │",
+            "│ ◌\u{a0}Website- Pick the fonts                      ││ ◌\u{a0}Me  Renew the passport                       │",
+            "│ ◌\u{a0}🎂🎃🦀🎂 Order the cake                      ││ ◌\u{a0}    Read the mail                            │",
+            "│ ◌\u{a0}Home     Water the plants                    ││                                                │",
+            "│ ◌\u{a0}API      14:00 Fix the login bug [Sam]       ││                                                │",
+            "╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯",
+            "╭─ Wed 10/14 ────────────────────────────────────╮╭─ Thu 10/15 ────────────────────────────────────╮",
+            "│ ∙ Website- 10:00 Design review                 ││ ◌\u{a0}Home Take out the trash                      │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯",
+            "╭─ Fri 10/16 ────────────────────────────────────╮╭─ Sat 10/17 today ──────────────────────────────╮",
+            "│ ✓\u{a0}Home Fix the door                            ││ ∙ Me 19:00 Dinner with friends                 │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "│                                                ││                                                │",
+            "╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯",
+            "╭─ Sun 10/18 ────────────────────────────────────╮╭────────────────────────────────────────────────╮",
+            "│ ◌\u{a0}Call the bank                                ││  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa          │",
+            "│                                                ││   Oct 42 │ 11 [12⠶]13⠖ 14⠂ 15⠂ 16⠂ 17⠂         │",
+            "│                                                ││       43 │ 18⠂ 19  20  21  22  23  24          │",
+            "│                                                ││       44 │ 25  26  27  28  29  30  31          │",
+            "╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn the_agenda_writes_each_calendars_short_name_after_the_date() {
+    // The same column after the date, as wide as the widest short name among the month's items
+    let mut app = short_app(Lang::En);
+    app.selected = date(2026, 10, 12);
+    assert_eq!(
+        text_rows(draw_app(&mut app, 96, 18).backend().buffer()),
+        [
+            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            "╭────────────────────────────────────────╮╭────────────────────────────────────────────────────╮",
+            "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                            Mon Oct 12, 2026 │",
+            "│──────────┼─────────────────────────────││────────────────────────────────────────────────────│",
+            "│   Oct 40 │                  1   2   3  ││ 10/12 API      🚧 Build the refund API »           ┃",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/12 Website- Pick the fonts                      ┃",
+            "│       42 │ 11 [12⠶]13⠖ 14⠂ 15⠂ 16⠂ 17⠂ ││ 10/12 🎂🎃🦀🎂 Order the cake                      ┃",
+            "│       43 │ 18⠂ 19  20  21  22  23  24  ││ 10/12 Home     Water the plants                    ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/12 API      14:00 Fix the login bug [Sam]       │",
+            "│          │                             ││ 10/13 API      Write the release notes             │",
+            "│          │                             ││ 10/13 Me       Renew the passport                  │",
+            "│          │                             ││ 10/13          Read the mail                       │",
+            "│──────────┼─────────────────────────────││─────────────────────────────────────────── 5 more ─│",
+            "│   Nov 45 │  1   2   3   4   5   6   7  ││                                                    │",
+            "│       46 │  8   9  10  11  12  13  14  ││                                                    │",
+            "│       47 │ 15  16  17  18  19  20  21  ││                                                    │",
+            "╰────────────────────────────────────────╯╰────────────────────────────────────────────────────╯",
+            " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
+        ]
+    );
+}
+
+#[test]
+fn short_names_are_gray_and_the_month_grid_leaves_them_out() {
+    // The agenda (as in `the_agenda_writes_each_calendars_short_name_after_the_date`): `API` (x 50, after the
+    // calendar box's 42 cells, the border and the date's 7) is gray on the `!!` line (y 4, the title orange)
+    // and on a plain one (y 9, Write the release notes)
+    let mut app = short_app(Lang::En);
+    app.selected = date(2026, 10, 12);
+    let terminal = draw_app(&mut app, 96, 18);
+    let buffer = terminal.backend().buffer();
+    let theme = Theme::default();
+    let at = |text: &str, y: u16| {
+        let row = &text_rows(buffer)[usize::from(y)];
+        let x = row.find(text).expect(text);
+        u16::try_from(Span::raw(&row[..x]).width()).unwrap()
+    };
+    assert_eq!(at("API", 4), 50);
+    assert_eq!(buffer[(50, 4)].fg, theme.muted);
+    assert_eq!(buffer[(at("Build", 4), 4)].fg, theme.priority_medium);
+    assert_eq!(buffer[(at("API", 9), 9)].fg, theme.muted);
+    assert_eq!(buffer[(at("Write", 9), 9)].fg, theme.text);
+    // The week view: gray there too (10/12, the `!!` line first)
+    (app.view, app.selected) = (View::Week, date(2026, 10, 12));
+    let terminal = draw_app(&mut app, 100, 29);
+    let buffer = terminal.backend().buffer();
+    let row = &text_rows(buffer)[2];
+    let x = u16::try_from(Span::raw(&row[..row.find("API").expect("short name")]).width()).unwrap();
+    assert_eq!(buffer[(x, 2)].fg, theme.muted);
+    // The month grid's cells are too narrow: titles only (10/13 starts with Write the release notes, a
+    // task of `short:API`)
+    (app.view, app.selected) = (View::Month, date(2026, 10, 12));
+    let rows = text_rows(draw_app(&mut app, 120, 31).backend().buffer());
+    assert!(rows.iter().any(|row| row.contains("│ Write the")));
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.contains("🎂") || row.contains("│ API"))
+    );
+}

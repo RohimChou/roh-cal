@@ -84,7 +84,7 @@ impl<'a> Months<'a> {
     }
 
     /// The items listed in `month` (`items` is already sorted by listed day, so they form one contiguous slice)
-    fn month_items(&self, month: Date) -> &[Entry<'a>] {
+    pub fn month_items(&self, month: Date) -> &[Entry<'a>] {
         let first = month.first_of_month();
         let last = month.last_of_month();
         let start = self.items.partition_point(|entry| entry.date < first);

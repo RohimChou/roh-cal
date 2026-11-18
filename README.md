@@ -22,7 +22,7 @@ Your tasks live in one Markdown file that you can edit in any editor (Obsidian i
 - **Edit in place**: check off, add, edit, reschedule (the calendar is the date picker), delete, indent and reorder, and undo the last 50 writes
 - **Safe writes**: only the changed lines are rewritten, through a temp file; if the file changed elsewhere since roh-cal read it, roh-cal reloads instead of overwriting
 - **Live reload**: edit the task file in another editor and every view updates within a second
-- **Calendars**: show or hide each `#` group, nested by heading level (`#` Work → `##` SFAP); a heading marked `type:holiday` makes its days holidays, colored like weekends; one marked `archived:<date>` (a finished project) moves to the bottom of the list, hidden until you check it
+- **Calendars**: show or hide each `#` group, nested by heading level (`#` Work → `##` SFAP); a heading marked `type:holiday` makes its days holidays, colored like weekends; one marked `short:name` has that name written in front of its items in the agenda and the week view; one marked `archived:<date>` (a finished project) moves to the bottom of the list, hidden until you check it
 - **Mouse**: the wheel scrolls and clicks select everywhere; a double click opens a day or checks off a task
 - **Themes**: eight built in, and any color can be overridden per role from a settings page
 - **English and 繁體中文**
@@ -82,6 +82,8 @@ The full format is in [docs/task-file-format.md](docs/task-file-format.md).
 | `3` | Tasks page: the whole task file by calendar, undated items too, subtasks as a tree; events already past are left out (one with an open task under it stays, grayed out); a long title wraps onto the next lines; the bottom line shows the chosen line as written in the file, and lines with a format mistake are red and underlined |
 
 In the agenda, the day popup, the week view and the tasks page, an item with an `owner:` field shows it after its title, grayed, and an item with notes under it (its body) a `»`: `Build the refund API [Sam] »` (the month grid's cells are too narrow).
+
+A calendar can have a short name: write `short:name` in its heading (`## 2026 payments API rewrite short:API`). The agenda and the week view then write it, grayed, in front of the titles of that calendar's items, in a column as wide as the widest one listed (at most 8 cells), so a line says which project it belongs to: `◌ API  Fix the login bug`. Calendars without one leave the column blank; with no short names at all there is no column.
 
 The top row is a tab bar: the views and their keys, the shown one lit; click a tab to switch (`tab_bar = false` in the config file hides it).
 

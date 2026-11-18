@@ -160,8 +160,10 @@ fn tag_span(item: &Item, app: &App) -> Option<Span<'static>> {
 }
 
 /// One item's line before wrapping: its `item_marker` (colored like the time), its dates only when it spans
-/// several days, its time, then its title, e.g. 「 ◌ 17:30 Buy groceries」, 「 ∙ 10/16~18 Parents in town」
-pub(super) fn popup_line(item: &Item, app: &App) -> Line<'static> {
+/// several days, its time, then its title, e.g. 「 ◌ 17:30 Buy groceries」, 「 ∙ 10/16~18 Parents in town」.
+/// With a short-name `column` (its width, see `short_column`; 0 = none): its calendar's short name right
+/// after the marker, e.g. 「 ◌ API  17:30 Fix the login bug」
+pub(super) fn popup_line(item: &Item, app: &App, column: usize) -> Line<'static> {
     let mut spans = vec![
         Span::raw(" "),
         Span::styled(
@@ -169,6 +171,7 @@ pub(super) fn popup_line(item: &Item, app: &App) -> Line<'static> {
             Style::new().fg(secondary_color(item, app)),
         ),
     ];
+    spans.extend(super::short_span(item, column, app));
     if item.end.is_some() {
         spans.push(Span::styled(
             format!("{} ", date_text(item)),
@@ -185,7 +188,7 @@ pub(super) fn popup_line(item: &Item, app: &App) -> Line<'static> {
 /// each line shows which title characters (`title_cells`)
 fn item_lines(item: &Item, app: &App, width: u16) -> (Vec<Line<'static>>, Vec<Vec<TitleCell>>) {
     let (indent, tag) = indent_and_tag(item, app);
-    let mut spans = popup_line(item, app).spans;
+    let mut spans = popup_line(item, app, 0).spans;
     spans.insert(0, Span::raw(" ".repeat(indent)));
     // The last span is the title, the ones before it the indent, dates (and time)
     let title = spans.pop().into_iter().collect::<Vec<_>>();
@@ -417,7 +420,7 @@ fn layout(app: &App, main: Rect) -> (Rect, Rect) {
             let (indent, tag) = indent_and_tag(item, app);
             let line = if on_day {
                 indent
-                    + popup_line(item, app).width()
+                    + popup_line(item, app, 0).width()
                     + Line::from(super::after_title(item, app)).width()
                     + tag.as_ref().map_or(0, Span::width)
             } else {

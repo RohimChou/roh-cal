@@ -189,7 +189,13 @@ pub fn render(frame: &mut Frame, calendar: Rect, agenda: Rect, app: &mut App) {
                     // Keyboard on the calendar: the selected day's items get a background color (same as
                     // that week on the calendar; a multi-day item counts if it covers that day)
                     let on_selected_day = app.focus == Focus::Calendar && entry.is_on(app.selected);
-                    frame.render_widget(item_line(entry.item, app), agenda_row);
+                    let column = super::short_column(
+                        months
+                            .month_items(entry.date)
+                            .iter()
+                            .map(|entry| entry.item),
+                    );
+                    frame.render_widget(item_line(entry.item, app, column), agenda_row);
                     if is_chosen || on_selected_day {
                         frame
                             .buffer_mut()
@@ -551,18 +557,21 @@ pub(super) fn secondary_color(item: &Item, app: &App) -> Color {
 }
 
 /// One agenda item: 「 10/16 17:30 交週報」 (date at least 5 cells, right-aligned; a multi-day date is
-/// longer and pushes the title right; time only if it has one)
+/// longer and pushes the title right; time only if it has one). With a short-name `column` (its width, see
+/// `short_column`: the widest among the items listed in that month; 0 = none): its calendar's short name
+/// after the date, e.g. 「 10/16 API  17:30 Fix the login bug」
 ///
 /// Not over yet: see `open_item_color` (a priority or a holiday colors the whole line, otherwise the
 /// normal color with the time muted). Over: the whole line turns gray; done tasks also get a
 /// struck-through title, past events do not. The chosen item (keyboard on the agenda) is shown by its
 /// background alone (see `render`)
-pub(super) fn item_line(item: &Item, app: &App) -> Line<'static> {
+pub(super) fn item_line(item: &Item, app: &App, column: usize) -> Line<'static> {
     // The date part is at least 7 cells wide: 「 10/17 」 (a multi-day range is longer)
     let mut spans = vec![Span::styled(
         format!(" {:>5} ", date_text(item)),
         Style::new().fg(item_color(item, app)),
     )];
+    spans.extend(super::short_span(item, column, app));
     spans.extend(time_and_title(item, app));
     spans.extend(super::after_title(item, app));
     Line::from(spans)

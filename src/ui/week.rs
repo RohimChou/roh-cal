@@ -153,7 +153,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &mut App) {
 
 /// One day's box: its date on the top border (`今天` after today's), its items one per line like the day
 /// popup's (check box, dates of a multi-day item, time, title) in `App::items_on` order, cut off one cell
-/// before the right border. Items that do not fit: the last line says how many more there are (`window`);
+/// before the right border. When a calendar of that day's items has a short name, a column after the check
+/// boxes says each item's (`ui::short_column`), so the titles line up after it. Items that do not fit: the last line says how many more there are (`window`);
 /// while the box's items have the keyboard, it scrolls to the chosen one, which gets the `selection`
 /// background, and its lines say how many are above / below (every box's last line says 「下面還有 N 件」
 /// then, since `Enter` edits the chosen item). The selected day's border is in the `focus` color (unless the
@@ -194,6 +195,7 @@ fn render_day(frame: &mut Frame, area: Rect, day: Date, app: &App) {
     // One blank cell kept before the right border
     let width = inner.width.saturating_sub(1);
     let items = cell_items(app, day);
+    let column = super::short_column(items.iter().copied());
     let (top, shown, above, below) = box_window(app, day, items.len(), rows);
     let chosen = (app.focus == Focus::Cell && selected).then_some(app.cell_index);
     let note = |text: String, y: u16| {
@@ -212,7 +214,7 @@ fn render_day(frame: &mut Frame, area: Rect, day: Date, app: &App) {
         .take(shown)
         .zip(first_y..)
     {
-        let mut line = popup_line(item, app);
+        let mut line = popup_line(item, app, column);
         line.spans.extend(super::after_title(item, app));
         frame.render_widget(line, Rect::new(inner.x, y, width, 1));
         if chosen == Some(index) {

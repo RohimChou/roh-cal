@@ -203,6 +203,51 @@ fn after_title(item: &Item, app: &App) -> Vec<Span<'static>> {
 /// Put after the title of an item with a body (`»` is East Asian Width N: one cell everywhere)
 const BODY_MARK: &str = " »";
 
+/// The most cells of a calendar's short name the lists show (4 CJK characters)
+const SHORT_WIDTH: usize = 8;
+
+/// The short name of an item's calendar (`short:<name>` in its heading, see `Heading::short`) as the lists
+/// write it: its first `SHORT_WIDTH` cells (a wide character that does not fit is left out); `None` when its
+/// calendar has none
+fn short_name(item: &Item) -> Option<&str> {
+    let short = item.group.as_ref()?.short.as_deref()?;
+    let mut used = 0;
+    let end = short
+        .char_indices()
+        .find(|&(_, c)| {
+            used += Span::raw(c.to_string()).width();
+            used > SHORT_WIDTH
+        })
+        .map_or(short.len(), |(at, _)| at);
+    Some(&short[..end])
+}
+
+/// How wide the short-name column of a list of items is: the widest `short_name` among them, so the titles
+/// start in the same cell; 0 when none of them has one (no column then)
+fn short_column<'a>(items: impl IntoIterator<Item = &'a Item>) -> usize {
+    items
+        .into_iter()
+        .filter_map(short_name)
+        .map(|short| Span::raw(short).width())
+        .max()
+        .unwrap_or(0)
+}
+
+/// An item's cells in a list's short-name column, `column` cells wide (see `short_column`): the short name of
+/// its calendar in `muted`, blanks up to the column's width and one more before what follows, e.g.
+/// 「API     」; all blanks for an item whose calendar has none. `None` when the list has no column
+fn short_span(item: &Item, column: usize, app: &App) -> Option<Span<'static>> {
+    if column == 0 {
+        return None;
+    }
+    let short = short_name(item).unwrap_or_default();
+    let pad = column.saturating_sub(Span::raw(short).width()) + 1;
+    Some(Span::styled(
+        format!("{short}{}", " ".repeat(pad)),
+        Style::new().fg(app.theme.muted),
+    ))
+}
+
 /// If the cell left of a popup (`area`) holds a CJK character (2 cells wide), its
 /// second half covers the popup's left border (the terminal gets the character
 /// but not the border): replace it with a space before drawing the popup
