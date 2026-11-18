@@ -83,7 +83,7 @@ The full format is in [docs/task-file-format.md](docs/task-file-format.md).
 
 In the agenda, the day popup, the week view and the tasks page, an item with an `owner:` field shows it after its title, grayed, and an item with notes under it (its body) a `»`: `Build the refund API [Sam] »` (the month grid's cells are too narrow).
 
-A calendar can have a short name: write `short:name` in its heading (`## 2026 payments API rewrite short:API`). The agenda and the week view then write it, grayed, in front of the titles of that calendar's items, in a column as wide as the widest one listed (at most 8 cells), so a line says which project it belongs to: `◌ API  Fix the login bug`. Calendars without one leave the column blank; with no short names at all there is no column.
+A calendar can have a short name: write `short:name` in its heading (`## 2026 payments API rewrite short:API`). The day popup, when not grouped by calendar, writes it at the right end of the line instead of the outermost calendar. The agenda and the week view write it, grayed, in front of the titles of that calendar's items, in a column as wide as the widest one listed (at most 8 cells), so a line says which project it belongs to: `◌ API  Fix the login bug`. Calendars without one leave the column blank; with no short names at all there is no column.
 
 The top row is a tab bar: the views and their keys, the shown one lit; click a tab to switch (`tab_bar = false` in the config file hides it).
 
@@ -199,7 +199,7 @@ Archived calendars (`archived:<date>` in the heading) are listed last, under an 
 | `[month]` `overflow` | `true` | A title too long for its cell runs into the empty cells to its right; the selected day's also into an empty line next to other items; off: cut at its own cell |
 | `[calendar_list]` `width` | auto | The calendar list's width on the left, in cells (22 to 60); left out, it follows the longest calendar name from 22 up to 38, longer names are cut; `r` on its settings row puts it back to auto |
 | `[calendar_list]` `hide_done` | `false` | Hide done tasks everywhere (not their open subtasks; the tasks page keeps a done task with one under it); `.` switches it too |
-| `[day_popup]` `by_calendar` | `true` | The day popup lists the items under their calendars, as a tree like the tasks page; when off, one list with each item's outermost calendar at its right end; `c` in the popup switches it too |
+| `[day_popup]` `by_calendar` | `true` | The day popup lists the items under their calendars, as a tree like the tasks page; when off, one list with each item's outermost calendar (or its own calendar's short name, `short:name` in the heading) at its right end; `c` in the popup switches it too |
 | `[colors]` *role* | the theme's | Override one role's color, e.g. `today = "#a6e3a1"`: a color (`#rrggbb`, a terminal color name such as `light-blue` or `LightBlue`, or a 256-color number) or a name from the theme's palette. The roles are the names under `[roles]` in [themes/](themes/); `background` is the background the theme is made for (roh-cal does not paint it), which the shown tab's background is mixed with: set it to your terminal's if they differ |
 
 ## Themes

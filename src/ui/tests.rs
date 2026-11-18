@@ -4664,6 +4664,24 @@ fn the_day_popup_writes_each_items_outermost_calendar_at_the_right() {
     assert_eq!(buffer[(area.x + 3, area.y + 4)].fg, theme.priority_high);
     assert_eq!(buffer[(area.x + 3, area.y + 5)].symbol(), "∙");
     assert_eq!(buffer[(area.x + 3, area.y + 5)].fg, theme.weekend);
+    // A calendar with a short name (`short:` in its heading): that instead of the outermost calendar, its
+    // first 8 cells
+    let text = "# CAIS\n## Reports short:Rep\n- [ ] Send the report @2026-10-17\n\
+                ## Monthly close short:Month-end\n- [ ] Close the books @2026-10-17\n## Other\n- [ ] Tidy up @2026-10-17\n";
+    let mut app = month_app(Lang::En, date(2026, 10, 17), text);
+    app.screen = Rect::new(0, 0, 80, 24);
+    app.focus = Focus::Day;
+    app.settings.day_popup.by_calendar = false;
+    let terminal = draw_app(&mut app, 80, 24);
+    let rows = area_rows(terminal.backend().buffer(), day_area(&app));
+    assert_eq!(
+        rows[2..5],
+        [
+            "│  ◌\u{a0}Send the report                Rep  │",
+            "│  ◌\u{a0}Close the books           Month-en  │",
+            "│  ◌\u{a0}Tidy up                       CAIS  │",
+        ]
+    );
 }
 
 #[test]

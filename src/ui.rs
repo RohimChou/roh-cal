@@ -124,12 +124,12 @@ pub fn settings_row_at(app: &App, column: u16, row: u16) -> Option<usize> {
     settings::row_at(app, app.screen, column, row)
 }
 
-/// The short calendar name at the right end of an item's first line in layout 2's day popup: its outermost
-/// calendar (`CAIS` for `CAIS > 2603_…`); `None` outside any calendar, or in a holiday calendar (those items
-/// are blue already)
+/// The calendar name at the right end of an item's first line in layout 2's day popup: its calendar's short
+/// name when it has one (`short_name`), otherwise its outermost calendar (`CAIS` for `CAIS > 2603_…`); `None`
+/// outside any calendar, or in a holiday calendar (those items are blue already)
 fn calendar_tag(item: &Item) -> Option<&str> {
     let group = item.group.as_ref().filter(|group| !group.holiday)?;
-    Some(group.outermost())
+    Some(short_name(item).unwrap_or_else(|| group.outermost()))
 }
 
 /// An item's whole calendar path, e.g. `CAIS > 2603_中信_CAIS_CAMS報表轉送CAIS系統`; `None` outside any calendar
