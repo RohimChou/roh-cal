@@ -4623,9 +4623,9 @@ fn an_in_progress_item_leaves_its_time_out_of_a_month_grid_cell_but_the_day_popu
 }
 
 #[test]
-fn the_day_popup_writes_each_items_outermost_calendar_at_the_right() {
+fn the_day_popup_writes_each_items_calendar_in_front_when_not_grouped() {
     // 10/17: one item outside any calendar, one in CAIS > Reports, one `!!!` in Life, a holiday.
-    // Widest line: 「 ◌ Send the report」 18 + 「 CAIS」 5 + border 2 + a blank cell 1 + padding 2 = 28;
+    // Widest line: 「 CAIS」 5 + 「 ◌ Send the report」 18 + border 2 + a blank cell 1 + padding 2 = 28;
     // the top border needs more: the date with its arrows 22 + 「 3 open / 0 done 」 17 + one line cell +
     // 2 corners = 42
     let text = "- [ ] Loose end @2026-10-17\n# CAIS\n## Reports\n- [ ] Send the report @2026-10-17\n\
@@ -4637,17 +4637,17 @@ fn the_day_popup_writes_each_items_outermost_calendar_at_the_right() {
     let terminal = draw_app(&mut app, 80, 24);
     let buffer = terminal.backend().buffer();
     let area = day_area(&app);
-    // Not grouped by calendar (◌ on the bottom border): the outermost calendar ends one blank cell before
-    // the padding; none outside a calendar or for a holiday
+    // Not grouped by calendar (◌ on the bottom border): the outermost calendar in a column in front of the
+    // check boxes, as wide as the widest one (4 cells); blank outside a calendar or for a holiday
     assert_eq!(
         area_rows(buffer, area),
         [
             "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
-            "│  ◌\u{a0}Loose end                           │",
-            "│  ◌\u{a0}Send the report               CAIS  │",
-            "│  ◌\u{a0}Pay the fine                  Life  │",
-            "│  ∙ Day off                             │",
+            "│       ◌\u{a0}Loose end                      │",
+            "│  CAIS ◌\u{a0}Send the report                │",
+            "│  Life ◌\u{a0}Pay the fine                   │",
+            "│       ∙ Day off                        │",
             "│                                        │",
             "╰───────────────────────── ◌\u{a0}By calendar ╯",
         ]
@@ -4655,19 +4655,21 @@ fn the_day_popup_writes_each_items_outermost_calendar_at_the_right() {
     // The calendar and the check box are colored like the time: muted, or the whole line's color with a
     // priority (or a holiday's)
     let theme = Theme::default();
-    assert_eq!(buffer[(area.x + 35, area.y + 3)].symbol(), "C");
-    assert_eq!(buffer[(area.x + 35, area.y + 3)].fg, theme.muted);
-    assert_eq!(buffer[(area.x + 35, area.y + 4)].symbol(), "L");
-    assert_eq!(buffer[(area.x + 35, area.y + 4)].fg, theme.priority_high);
-    assert_eq!(buffer[(area.x + 3, area.y + 3)].symbol(), "◌");
+    assert_eq!(buffer[(area.x + 3, area.y + 3)].symbol(), "C");
     assert_eq!(buffer[(area.x + 3, area.y + 3)].fg, theme.muted);
+    assert_eq!(buffer[(area.x + 3, area.y + 4)].symbol(), "L");
     assert_eq!(buffer[(area.x + 3, area.y + 4)].fg, theme.priority_high);
-    assert_eq!(buffer[(area.x + 3, area.y + 5)].symbol(), "∙");
-    assert_eq!(buffer[(area.x + 3, area.y + 5)].fg, theme.weekend);
+    assert_eq!(buffer[(area.x + 8, area.y + 3)].symbol(), "◌");
+    assert_eq!(buffer[(area.x + 8, area.y + 3)].fg, theme.muted);
+    assert_eq!(buffer[(area.x + 8, area.y + 4)].fg, theme.priority_high);
+    assert_eq!(buffer[(area.x + 8, area.y + 5)].symbol(), "∙");
+    assert_eq!(buffer[(area.x + 8, area.y + 5)].fg, theme.weekend);
     // A calendar with a short name (`short:` in its heading): that instead of the outermost calendar, its
-    // first 8 cells
+    // first 8 cells (the column is as wide as the widest one, 8 cells); an outermost calendar's name is cut
+    // at 8 cells too
     let text = "# CAIS\n## Reports short:Rep\n- [ ] Send the report @2026-10-17\n\
-                ## Monthly close short:Month-end\n- [ ] Close the books @2026-10-17\n## Other\n- [ ] Tidy up @2026-10-17\n";
+                ## Monthly close short:Month-end\n- [ ] Close the books @2026-10-17\n## Other\n- [ ] Tidy up @2026-10-17\n\
+                # Housekeeping\n- [ ] Water the plants @2026-10-17\n";
     let mut app = month_app(Lang::En, date(2026, 10, 17), text);
     app.screen = Rect::new(0, 0, 80, 24);
     app.focus = Focus::Day;
@@ -4675,11 +4677,12 @@ fn the_day_popup_writes_each_items_outermost_calendar_at_the_right() {
     let terminal = draw_app(&mut app, 80, 24);
     let rows = area_rows(terminal.backend().buffer(), day_area(&app));
     assert_eq!(
-        rows[2..5],
+        rows[2..6],
         [
-            "│  ◌\u{a0}Send the report                Rep  │",
-            "│  ◌\u{a0}Close the books           Month-en  │",
-            "│  ◌\u{a0}Tidy up                       CAIS  │",
+            "│  Rep      ◌\u{a0}Send the report            │",
+            "│  Month-en ◌\u{a0}Close the books            │",
+            "│  CAIS     ◌\u{a0}Tidy up                    │",
+            "│  Housekee ◌\u{a0}Water the plants           │",
         ]
     );
 }
@@ -4810,8 +4813,8 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
         .map(|item| item.title.as_str())
         .collect();
     assert_eq!(titles, ["Book flights", "Compare prices", "Fly out"]);
-    // Not grouped: the same tree, starting at the left, each item's calendar at the right end (none for
-    // the parent), the chosen one's path on the bottom border
+    // Not grouped: the same tree after the calendar column (each item's calendar in front; blank for the
+    // parent), the chosen one's path on the bottom border
     app.settings.day_popup.by_calendar = false;
     let terminal = draw_app(&mut app, 80, 25);
     assert_eq!(
@@ -4819,10 +4822,10 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
         [
             "╭ ‹ Sat Oct 17, 2026 › ─ 2 open / 0 done ╮",
             "│                                        │",
-            "│  Plan the trip                         │",
-            "│    ◌\u{a0}09:00 Book flights          Trip  │",
-            "│      ◌\u{a0}Compare prices            Trip  │",
-            "│  ∙ 07:40 Fly out                 Trip  │",
+            "│       Plan the trip                    │",
+            "│  Trip   ◌\u{a0}09:00 Book flights           │",
+            "│  Trip     ◌\u{a0}Compare prices             │",
+            "│  Trip ∙ 07:40 Fly out                  │",
             "│                                        │",
             "╰ Trip ─────────────────── ◌\u{a0}By calendar ╯",
         ]

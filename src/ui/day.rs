@@ -148,15 +148,41 @@ pub fn area(app: &App, main: Rect) -> Rect {
     layout(app, main).0
 }
 
-/// An item's calendar at the right end of its first line, with the blank cell before it, in the time's
-/// color (see `calendar_tag`)
-fn tag_span(item: &Item, app: &App) -> Option<Span<'static>> {
-    calendar_tag(item).map(|tag| {
-        Span::styled(
-            format!(" {tag}"),
-            Style::new().fg(secondary_color(item, app)),
-        )
-    })
+/// How wide the calendar column in front of the popup's lines is when it is not grouped by calendar: the
+/// widest `calendar_tag` among the day's items (at most 8 cells), so the check boxes of the outermost items
+/// start in the same cell; 0 = no column: grouped by calendar (`[day_popup] by_calendar`: the calendars'
+/// headings say it), or none of the items has one
+fn tag_column(app: &App) -> usize {
+    if app.settings.day_popup.by_calendar {
+        return 0;
+    }
+    app.day_items()
+        .into_iter()
+        .filter_map(calendar_tag)
+        .map(|tag| Span::raw(tag).width())
+        .max()
+        .unwrap_or(0)
+}
+
+/// How many cells the calendar column takes at the start of each line: the blank cell before it and its
+/// `column` cells (see `tag_column`); nothing without a column
+fn tag_width(column: usize) -> usize {
+    if column == 0 { 0 } else { column + 1 }
+}
+
+/// An item's cells in the calendar column, `column` cells wide: a blank cell, then its `calendar_tag` in the
+/// time's color and blanks up to the column's width, e.g. 「 API     」; all blanks for an item without one.
+/// `None` without a column
+fn tag_span(item: &Item, column: usize, app: &App) -> Option<Span<'static>> {
+    if column == 0 {
+        return None;
+    }
+    let tag = calendar_tag(item).unwrap_or_default();
+    let pad = column.saturating_sub(Span::raw(tag).width());
+    Some(Span::styled(
+        format!(" {tag}{}", " ".repeat(pad)),
+        Style::new().fg(secondary_color(item, app)),
+    ))
 }
 
 /// One item's line before wrapping: its `item_marker` (colored like the time), its dates only when it spans
@@ -183,40 +209,41 @@ pub(super) fn popup_line(item: &Item, app: &App, column: usize) -> Line<'static>
     Line::from(spans)
 }
 
-/// One item's lines at `width` cells (one blank cell kept at the end): see `popup_line`, moved in and with
-/// its calendar at the right end of the first line as `indent_and_tag` says; a title that does not fit wraps
-/// onto the next lines, which start under the title (and leave the calendar's cells free too). Also where
-/// each line shows which title characters (`title_cells`)
-fn item_lines(item: &Item, app: &App, width: u16) -> (Vec<Line<'static>>, Vec<Vec<TitleCell>>) {
-    let (indent, tag) = indent_and_tag(item, app);
+/// One item's lines at `width` cells (one blank cell kept at the end): its calendar first when the popup has
+/// a calendar column (`column`, see `tag_span`), then `popup_line` moved in as `indent` says; a title that
+/// does not fit wraps onto the next lines, which start under the title. Also where each line shows which
+/// title characters (`title_cells`)
+fn item_lines(
+    item: &Item,
+    app: &App,
+    width: u16,
+    column: usize,
+) -> (Vec<Line<'static>>, Vec<Vec<TitleCell>>) {
     let mut spans = popup_line(item, app, 0).spans;
-    spans.insert(0, Span::raw(" ".repeat(indent)));
-    // The last span is the title, the ones before it the indent, dates (the order number and the time)
+    spans.insert(0, Span::raw(" ".repeat(indent(item, app))));
+    if let Some(tag) = tag_span(item, column, app) {
+        spans.insert(0, tag);
+    }
+    // The last span is the title, the ones before it the calendar, the indent, dates (the order number and
+    // the time)
     let title = spans.pop().into_iter().collect::<Vec<_>>();
     let prefix_width = Line::from(spans.clone()).width();
-    let tag_width = tag.as_ref().map_or(0, Span::width);
     // What follows the title (`after_title`) goes at the end of its last line: every line keeps room for it
     let after = super::after_title(item, app);
     let after_width = Line::from(after.clone()).width();
-    let room = usize::from(width).saturating_sub(prefix_width + 1 + tag_width + after_width);
+    let room = usize::from(width).saturating_sub(prefix_width + 1 + after_width);
     let mut wrapped = wrap(&title, room);
     let cells = title_cells(item, &title, &wrapped, prefix_width);
     if let Some(last) = wrapped.last_mut() {
         last.extend(after);
     }
     let mut wrapped = wrapped.into_iter();
-    let mut first = Line::from(
+    let first = Line::from(
         spans
             .into_iter()
             .chain(wrapped.next().unwrap_or_default())
             .collect::<Vec<_>>(),
     );
-    if let Some(tag) = tag {
-        // Blank cells up to the calendar, which ends one cell before the edge
-        let pad = usize::from(width).saturating_sub(first.width() + tag_width + 1);
-        first.spans.push(Span::raw(" ".repeat(pad)));
-        first.spans.push(tag);
-    }
     let mut lines = vec![first];
     lines.extend(wrapped.map(|line| {
         Line::from(
@@ -283,32 +310,30 @@ fn calendar_names(item: &Item) -> Vec<&str> {
         .collect()
 }
 
-/// How far in an item's line starts, and what goes at its right end: 2 cells per level it is under another
-/// item (a subtask under its parent). Grouped by calendar (`[day_popup] by_calendar`): 2 more for each
-/// calendar it is in, under the last one's heading, and nothing at the right end. Not grouped: its outermost
-/// calendar at the right end (`tag_span`)
-fn indent_and_tag(item: &Item, app: &App) -> (usize, Option<Span<'static>>) {
+/// How far in an item's line starts (after the calendar column, if any): 2 cells per level it is under
+/// another item (a subtask under its parent). Grouped by calendar (`[day_popup] by_calendar`): 2 more for
+/// each calendar it is in, under the last one's heading
+fn indent(item: &Item, app: &App) -> usize {
     let levels = 2 * item.depth;
     if !app.settings.day_popup.by_calendar {
-        return (levels, tag_span(item, app));
+        return levels;
     }
-    (levels + 2 * calendar_names(item).len(), None)
+    levels + 2 * calendar_names(item).len()
 }
 
 /// A parent not on the day (`DayEntry::on_day` is false), over its subtasks: only its title, gray, starting
-/// where its check box would, e.g. 「   Plan the trip」
-fn parent_line(item: &Item, app: &App) -> Line<'static> {
-    let (indent, _) = indent_and_tag(item, app);
+/// where its check box would (its cells in the calendar `column` stay blank), e.g. 「   Plan the trip」
+fn parent_line(item: &Item, app: &App, column: usize) -> Line<'static> {
     Line::from(vec![
-        Span::raw(" ".repeat(1 + indent)),
+        Span::raw(" ".repeat(tag_width(column) + 1 + indent(item, app))),
         Span::styled(item.title.clone(), Style::new().fg(app.theme.muted)),
     ])
 }
 
 /// `parent_line` at `width` cells (one blank cell kept at the end): a title that does not fit wraps onto the
 /// next lines, under the title
-fn parent_lines(item: &Item, app: &App, width: u16) -> Vec<Line<'static>> {
-    let mut spans = parent_line(item, app).spans;
+fn parent_lines(item: &Item, app: &App, width: u16, column: usize) -> Vec<Line<'static>> {
+    let mut spans = parent_line(item, app, column).spans;
     // The first span is the indent, the rest the title
     let title = spans.split_off(1);
     let prefix_width = Line::from(spans).width();
@@ -360,6 +385,7 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
             cells: Vec::new(),
         }];
     }
+    let column = tag_column(app);
     let mut pieces = Vec::new();
     // The calendars of the last row, outermost first: their headings are already on screen
     let mut listed: Vec<&str> = Vec::new();
@@ -386,12 +412,12 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
         if !entry.on_day {
             pieces.push(Piece {
                 item: None,
-                lines: parent_lines(item, app, width),
+                lines: parent_lines(item, app, width, column),
                 cells: Vec::new(),
             });
             continue;
         }
-        let (lines, cells) = item_lines(item, app, width);
+        let (lines, cells) = item_lines(item, app, width, column);
         pieces.push(Piece {
             item: Some(index),
             lines,
@@ -412,20 +438,20 @@ fn heights(pieces: &[Piece]) -> Vec<usize> {
 /// padding, so as many lines as possible show)
 fn layout(app: &App, main: Rect) -> (Rect, Rect) {
     let grouped = app.settings.day_popup.by_calendar;
-    // The widest line: indent, dates, time, title and the calendar at the right end; a parent not on the
-    // day; or the heading of a calendar it is in
+    // The widest line: the calendar column, indent, dates, time and title; a parent not on the day; or the
+    // heading of a calendar it is in
+    let column = tag_column(app);
     let widest = app
         .day_entries()
         .iter()
         .map(|&DayEntry { item, on_day }| {
-            let (indent, tag) = indent_and_tag(item, app);
             let line = if on_day {
-                indent
+                tag_width(column)
+                    + indent(item, app)
                     + popup_line(item, app, 0).width()
                     + Line::from(super::after_title(item, app)).width()
-                    + tag.as_ref().map_or(0, Span::width)
             } else {
-                parent_line(item, app).width()
+                parent_line(item, app, column).width()
             };
             let heading = calendar_names(item)
                 .iter()

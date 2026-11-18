@@ -124,12 +124,27 @@ pub fn settings_row_at(app: &App, column: u16, row: u16) -> Option<usize> {
     settings::row_at(app, app.screen, column, row)
 }
 
-/// The calendar name at the right end of an item's first line in layout 2's day popup: its calendar's short
-/// name when it has one (`short_name`), otherwise its outermost calendar (`CAIS` for `CAIS > 2603_…`); `None`
-/// outside any calendar, or in a holiday calendar (those items are blue already)
+/// The calendar name in front of an item's line in the day popup when it is not grouped by calendar: its
+/// calendar's short name when it has one (`short_name`), otherwise its outermost calendar (`CAIS` for
+/// `CAIS > 2603_…`), its first `SHORT_WIDTH` cells like a short name; `None` outside any calendar, or in a
+/// holiday calendar (those items are blue already)
 fn calendar_tag(item: &Item) -> Option<&str> {
     let group = item.group.as_ref().filter(|group| !group.holiday)?;
-    Some(short_name(item).unwrap_or_else(|| group.outermost()))
+    Some(short_name(item).unwrap_or_else(|| first_cells(group.outermost(), SHORT_WIDTH)))
+}
+
+/// The first `cells` cells of `text` (a wide character that does not fit is left out), e.g. 8 cells of
+/// `Month-end` → `Month-en`
+fn first_cells(text: &str, cells: usize) -> &str {
+    let mut used = 0;
+    let end = text
+        .char_indices()
+        .find(|&(_, c)| {
+            used += Span::raw(c.to_string()).width();
+            used > cells
+        })
+        .map_or(text.len(), |(at, _)| at);
+    &text[..end]
 }
 
 /// An item's whole calendar path, e.g. `CAIS > 2603_中信_CAIS_CAMS報表轉送CAIS系統`; `None` outside any calendar
@@ -227,15 +242,7 @@ const SHORT_WIDTH: usize = 8;
 /// calendar has none
 fn short_name(item: &Item) -> Option<&str> {
     let short = item.group.as_ref()?.short.as_deref()?;
-    let mut used = 0;
-    let end = short
-        .char_indices()
-        .find(|&(_, c)| {
-            used += Span::raw(c.to_string()).width();
-            used > SHORT_WIDTH
-        })
-        .map_or(short.len(), |(at, _)| at);
-    Some(&short[..end])
+    Some(first_cells(short, SHORT_WIDTH))
 }
 
 /// How wide the short-name column of a list of items is: the widest `short_name` among them, so the titles
