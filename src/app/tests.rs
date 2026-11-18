@@ -1810,6 +1810,49 @@ fn in_progress_items_come_first_on_their_day() {
 }
 
 #[test]
+fn items_with_an_order_number_come_first_on_their_day() {
+    // 10/17: Slides `order:1` (done, 16:00), Email and Call both `order:2` (no time / 08:00), the multi-day
+    // Trip `order:3` (started 10/16), then the ones without a number: Report `[/]`, Lunch (09:00)
+    let text = "- [ ] Lunch @2026-10-17 09:00\n- [ ] Email order:2 @2026-10-17\n\
+                - [/] Report @2026-10-17 14:00\n- [x] Slides order:1 @2026-10-17 16:00\n\
+                - Trip order:3 @2026-10-16..2026-10-18\n- [ ] Call order:2 @2026-10-17 08:00\n\
+                - [ ] Other day order:1 @2026-10-18\n";
+    let app = app_with(text);
+    let day = date(2026, 10, 17);
+    // Agenda (layout 1): the numbers only sort within a day; the same number keeps the usual order (no
+    // time first)
+    let agenda: Vec<(Date, &str)> = app
+        .agenda()
+        .iter()
+        .map(|entry| (entry.date, entry.item.title.as_str()))
+        .collect();
+    assert_eq!(
+        agenda,
+        [
+            (date(2026, 10, 16), "Trip"),
+            (day, "Slides"),
+            (day, "Email"),
+            (day, "Call"),
+            (day, "Report"),
+            (day, "Lunch"),
+            (date(2026, 10, 18), "Other day"),
+        ]
+    );
+    // The cells and the popup: a multi-day item's number counts on each of its days
+    let titles = |day| -> Vec<&str> {
+        app.items_on(day)
+            .iter()
+            .map(|item| item.title.as_str())
+            .collect()
+    };
+    assert_eq!(
+        titles(day),
+        ["Slides", "Email", "Call", "Trip", "Report", "Lunch"]
+    );
+    assert_eq!(titles(date(2026, 10, 18)), ["Other day", "Trip"]);
+}
+
+#[test]
 fn day_counts_are_the_days_tasks_not_done_and_done() {
     // 10/17: two open tasks (one in progress), one done, an event, a multi-day task covering it, and a
     // task in the unchecked Personal calendar

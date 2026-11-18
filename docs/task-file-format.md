@@ -1,4 +1,4 @@
-# Task file format (spec v0.8)
+# Task file format (spec v0.9)
 One plain-text file, **one item per line**, written with Markdown list syntax; the lines indented deeper right below an item (that are not items themselves) are its notes, its **body**. An item with a checkbox is a **task** you check off; one without is an **event** (a meeting, a holiday, a release date) that is simply over once its day has passed. The file is meant to be hand-edited in any editor, diffed in git and searched with `grep`; roh-cal reads it and writes it back (see [Writing](#writing)).
 
 ```markdown
@@ -39,6 +39,7 @@ A longer example: [`testdata/tasks.md`](../testdata/tasks.md).
 | 5 | An item indented deeper than the previous item | **Child** of that item (subtask) |
 | 6 | `!`, `!!` or `!!!` anywhere in an item, as a word of its own | **Priority**: low, medium, high; roh-cal colors the item by it (yellow, orange, red in the default theme) until it is done or over. Only the first counts, and it is removed from the displayed title; `!!!!` or a `!` stuck to a word (`Ship it!`) is plain text. Convention: put it before the date |
 | 7 | `key:value` anywhere in an item, as a word of its own | A **field**, e.g. `owner:Sam`, `status:waiting`, `created:2026-10-01 09:12`. Any key counts (see [Fields](#fields)); an item can have several, and the same key more than once. Fields are not part of the displayed title; roh-cal's lists show the first `owner` after it (`[Sam]`). Convention: put them after the title, before the priority and the date |
+| 7b | `order:N` in an item (a field, rule 7, whose value is a whole number: `order:1`) | The item's **place on its day**: roh-cal's calendar views list a day's items with a number first, smallest first, then the rest as usual (the same number twice: as usual between those two). The number is only compared with the other items of the same day, so each day has its own 1, 2, 3; a multi-day item's number counts on each of its days. Only the first `order:` counts; one that is not a whole number (only digits: not `order:soon`, `order:-1`) is an ordinary field. The tasks page keeps file order |
 | 8 | Lines right below an item, indented deeper than it, not starting with `- ` | The item's **body**: notes, links, anything (see [Body](#body)). Its `key:value` words are plain text. Convention: line it up with the title's first letter (6 spaces deeper than a task's `-`, 2 deeper than an event's) |
 
 Lines indented under an item are its body (rule 8), also kept byte-for-byte when writing. Everything else (blank lines, prose, code blocks, other Markdown) is ignored when reading and kept byte-for-byte when writing. So is front matter: when the first line is `---`, everything up to the next `---` (an Obsidian note's properties, e.g. a `tags:` list) is skipped.
@@ -139,3 +140,4 @@ Planned to revisit:
 - v0.7 (2026-11-18): `key:value` fields in an item's line (rule 7), any lowercase key; until now only the keys the spec defined were read
 - v0.7 (same day): the lines indented under an item are its body (rule 8)
 - v0.8 (2026-11-18): a group's short name, `short:name` in a heading (rule 4d)
+- v0.9 (2026-11-18): an item's place on its day, `order:N` (rule 7b)

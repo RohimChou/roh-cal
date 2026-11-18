@@ -208,6 +208,15 @@ fn key_value_words_are_fields_not_title() {
         &[("owner", "Sam"), ("owner", "Kim")],
     );
     assert_eq!(one("- [ ] Fix x owner:Sam owner:Kim").owner(), Some("Sam"));
+    // `order:` with a whole number is the item's place on its day; only the first `order:` counts
+    assert_eq!(one("- [ ] Fix x order:2 @2026-10-14").order(), Some(2));
+    assert_eq!(one("- [ ] Fix x order:0").order(), Some(0));
+    assert_eq!(one("- [ ] Fix x order:3 order:1").order(), Some(3));
+    assert_eq!(one("- [ ] Fix x order:soon order:1").order(), None);
+    assert_eq!(one("- [ ] Fix x order:-1").order(), None);
+    assert_eq!(one("- [ ] Fix x order:+1").order(), None);
+    assert_eq!(one("- [ ] Fix x order:1.5").order(), None);
+    assert_eq!(one("- [ ] Fix x").order(), None);
     // Not fields: the value starts with `/` or `:`, the key starts with a digit, has a capital, is one
     // character or does not start with a letter; nothing after `:`; a full-width colon
     check(

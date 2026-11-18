@@ -120,6 +120,17 @@ impl Item {
             .find(|field| field.key == "owner")
             .map(|field| field.value.as_str())
     }
+
+    /// Its place among its day's items: the number in its first `order:` field, e.g. 2 for `order:2`;
+    /// `None` without one, or when that one's value is not a whole number (only digits: not `order:soon`,
+    /// `order:+1`). On a day, the items with a number come first, smallest first
+    pub fn order(&self) -> Option<u32> {
+        self.fields
+            .iter()
+            .find(|field| field.key == "order")
+            .filter(|field| field.value.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|field| field.value.parse().ok())
+    }
 }
 
 /// How urgent an item is (rule 6 of the spec): more `!` = more urgent; the screen colors the title by it.

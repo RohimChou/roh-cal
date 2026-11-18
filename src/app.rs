@@ -289,6 +289,12 @@ impl Group {
     }
 }
 
+/// Sorts a day's items with an `order:` number first, smallest first, and the ones without after them
+/// (`false` sorts before `true`), e.g. `order:1`, `order:3`, then the rest
+fn order_key(item: &Item) -> (bool, Option<u32>) {
+    (item.order().is_none(), item.order())
+}
+
 /// One row in the agenda: which item, and on which day it is listed (the order from `App::agenda()` is the
 /// agenda's top-to-bottom order)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -726,8 +732,8 @@ impl App {
     }
 
     /// Items listed in the agenda: ones with a date whose calendar is checked, sorted by listed day and time
-    /// (on the same day, in-progress `[/]` items come first, then items without a time; same date and time
-    /// keep file order)
+    /// (on the same day, items with an `order:` number come first, smallest first (`Item::order`), then
+    /// in-progress `[/]` items, then items without a time; same date and time keep file order)
     ///
     /// A multi-day item that spans months is listed once in each month it touches: in the first month on its
     /// start day, in later months on the 1st, at the top of that month.
@@ -747,13 +753,14 @@ impl App {
                 .take_while(|&month| month <= last);
             entries.extend(months.map(|date| Entry { item, date }));
         }
-        // sort_by_key is a stable sort: equal keys keep their order. On the same day, in-progress items come
-        // first (`false` sorts before `true`), then items carried over from the previous month, then ones
-        // without a time (`None` sorts before `Some`)
+        // sort_by_key is a stable sort: equal keys keep their order. On the same day, items with an order
+        // number come first, then in-progress items (`false` sorts before `true`), then items carried over
+        // from the previous month, then ones without a time (`None` sorts before `Some`)
         entries.sort_by_key(|entry| {
             let continued = Some(entry.date) != entry.item.date;
             (
                 entry.date,
+                order_key(entry.item),
                 !entry.item.in_progress,
                 !continued,
                 entry.item.time,
@@ -762,8 +769,9 @@ impl App {
         entries
     }
 
-    /// Items on `day` (calendar checked; a multi-day item counts if it covers that day): in-progress `[/]`
-    /// items first, then earlier starts, items starting the same day by time
+    /// Items on `day` (calendar checked; a multi-day item counts if it covers that day): items with an
+    /// `order:` number first, smallest first (`Item::order`), then in-progress `[/]` items, then earlier
+    /// starts, items starting the same day by time
     /// (no time first; same time keeps file order). Layout 2's cells and popup, and `a` on the calendar (to
     /// find that day's group) use this
     pub fn items_on(&self, day: Date) -> Vec<&Item> {
@@ -772,7 +780,7 @@ impl App {
             .iter()
             .filter(|item| item.covers(day) && self.is_shown(item))
             .collect();
-        items.sort_by_key(|item| (!item.in_progress, item.date, item.time));
+        items.sort_by_key(|item| (order_key(item), !item.in_progress, item.date, item.time));
         items
     }
 
