@@ -1779,8 +1779,8 @@ fn in_progress_items_come_first_on_their_day() {
         date(2026, 10, 17),
         crate::tasks::parse(text).items,
     );
-    // Agenda (layout 1): in-progress first (before an item carried over to the 1st, too), each group still
-    // by time (no time first)
+    // Agenda (layout 1): events first (Conference carried over to the 1st, too), then in-progress, each
+    // group still by time (no time first)
     let agenda: Vec<(Date, &str)> = app
         .agenda()
         .iter()
@@ -1791,8 +1791,8 @@ fn in_progress_items_come_first_on_their_day() {
         agenda,
         [
             (date(2026, 9, 30), "Conference"),
-            (date(2026, 10, 1), "Prep talk"),
             (date(2026, 10, 1), "Conference"),
+            (date(2026, 10, 1), "Prep talk"),
             (date(2026, 10, 16), "Trip"),
             (day, "Slides"),
             (day, "Report"),
@@ -1800,13 +1800,61 @@ fn in_progress_items_come_first_on_their_day() {
             (day, "Lunch"),
         ]
     );
-    // Layout 2's cell and popup: in-progress first, then the earlier start (Trip), then by time
+    // Layout 2's cell and popup: the event Trip first, then in-progress, then by time
     let on_day: Vec<&str> = app
         .items_on(day)
         .iter()
         .map(|item| item.title.as_str())
         .collect();
-    assert_eq!(on_day, ["Slides", "Report", "Trip", "Email", "Lunch"]);
+    assert_eq!(on_day, ["Trip", "Slides", "Report", "Email", "Lunch"]);
+}
+
+#[test]
+fn events_come_right_after_the_numbered_items_on_their_day() {
+    // 10/17: Email (no time), Report `[/]` 14:00, the events Standup 09:00 and Dinner 19:00, the multi-day
+    // event Trip (started 10/16), Slides `order:1`, and the event Lunch with Amy `order:2`
+    let text = "- [ ] Email @2026-10-17\n- [/] Report @2026-10-17 14:00\n- Standup @2026-10-17 09:00\n\
+                - [ ] Slides order:1 @2026-10-17 16:00\n- Dinner @2026-10-17 19:00\n\
+                - Lunch with Amy order:2 @2026-10-17 12:00\n- Trip @2026-10-16..2026-10-18\n";
+    let app = app_with(text);
+    let day = date(2026, 10, 17);
+    // The cells, the week view and the popup: the numbered ones (an event too), then the events (earlier
+    // start first, then by time), then in-progress, then the other tasks
+    let on_day: Vec<&str> = app
+        .items_on(day)
+        .iter()
+        .map(|item| item.title.as_str())
+        .collect();
+    assert_eq!(
+        on_day,
+        [
+            "Slides",
+            "Lunch with Amy",
+            "Trip",
+            "Standup",
+            "Dinner",
+            "Report",
+            "Email"
+        ]
+    );
+    // Agenda (layout 1): the same order on 10/17; Trip is listed on its first day only
+    let agenda: Vec<(Date, &str)> = app
+        .agenda()
+        .iter()
+        .map(|entry| (entry.date, entry.item.title.as_str()))
+        .collect();
+    assert_eq!(
+        agenda,
+        [
+            (date(2026, 10, 16), "Trip"),
+            (day, "Slides"),
+            (day, "Lunch with Amy"),
+            (day, "Standup"),
+            (day, "Dinner"),
+            (day, "Report"),
+            (day, "Email"),
+        ]
+    );
 }
 
 #[test]

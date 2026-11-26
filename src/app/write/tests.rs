@@ -789,7 +789,9 @@ fn slash_marks_the_chosen_task_in_progress_and_back() {
     let text = "- [ ] Draft the release notes @2026-10-17\n- Standup @2026-10-17 09:00\n";
     let (mut app, path) = app_with_task_file("progress", text);
     let read = || std::fs::read_to_string(&path).expect("read");
-    // `/` on the chosen task (in the agenda): `[/]`, and the screen follows
+    // The agenda lists the event first on its day; `j` chooses the task, and `/` on it: `[/]`, and the
+    // screen follows
+    press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Char('/'));
     assert_eq!(
         read(),
@@ -808,7 +810,7 @@ fn slash_marks_the_chosen_task_in_progress_and_back() {
     assert!(app.items[0].done && !app.items[0].in_progress);
     // An event has no box: the bottom row says so, the file stays
     let before = read();
-    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('k'));
     press(&mut app, KeyCode::Char('/'));
     assert_eq!(app.notice, Some(Notice::NotATask));
     assert_eq!(read(), before);

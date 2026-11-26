@@ -11,7 +11,7 @@ use ratatui::layout::Rect;
 /// 10/17 has 4 items, in the order its box lists them: "Trip to NYC" (10/16 to 10/18, started earlier),
 /// "Triage bugs" (no time), "Team sync" 10:00, "Weekly update" 17:30; the trip is on 10/16 and 10/18 too;
 /// 10/20 has one
-const DAYS: &str = "# Work\n- [ ] Weekly update @2026-10-17 17:30\n- Team sync @2026-10-17 10:00\n\
+const DAYS: &str = "# Work\n- [ ] Weekly update @2026-10-17 17:30\n- [ ] Team sync @2026-10-17 10:00\n\
                     - [x] Triage bugs @2026-10-17\n- Trip to NYC @2026-10-16..2026-10-18\n\
                     - [ ] Deploy to prod @2026-10-20\n";
 
@@ -367,9 +367,9 @@ fn rescheduling_picks_a_day_by_any_click_in_its_cell() {
 
 #[test]
 fn the_same_item_stays_chosen_across_layouts_that_order_it_differently() {
-    // 10/17: X in progress that day, and a trip B over 10/16 to 10/18. The week view lists X first (in
+    // 10/17: X in progress that day, and a task B over 10/16 to 10/18. The week view lists X first (in
     // progress first), the month grid B first (its bar's line)
-    let text = "- [/] X @2026-10-17\n- B @2026-10-16..2026-10-18\n";
+    let text = "- [/] X @2026-10-17\n- [ ] B @2026-10-16..2026-10-18\n";
     let mut app = App::new(
         Lang::En,
         date(2026, 10, 17),

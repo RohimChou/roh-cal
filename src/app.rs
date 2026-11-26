@@ -289,10 +289,17 @@ impl Group {
     }
 }
 
-/// Sorts a day's items with an `order:` number first, smallest first, and the ones without after them
-/// (`false` sorts before `true`), e.g. `order:1`, `order:3`, then the rest
-fn order_key(item: &Item) -> (bool, Option<u32>) {
-    (item.order().is_none(), item.order())
+/// Where an item goes among its day's items: the ones with an `order:` number first, smallest first, then
+/// events, then in-progress `[/]` tasks, then the other tasks (`false` sorts before `true`), e.g.
+/// `order:1`, `order:3`, a meeting, a `[/]` task, an open task. Items with the same rank keep the order
+/// the caller sorts them in next (by day, by time)
+fn day_rank(item: &Item) -> (bool, Option<u32>, bool, bool) {
+    (
+        item.order().is_none(),
+        item.order(),
+        item.kind == Kind::Task,
+        !item.in_progress,
+    )
 }
 
 /// One row in the agenda: which item, and on which day it is listed (the order from `App::agenda()` is the
@@ -733,7 +740,8 @@ impl App {
 
     /// Items listed in the agenda: ones with a date whose calendar is checked, sorted by listed day and time
     /// (on the same day, items with an `order:` number come first, smallest first (`Item::order`), then
-    /// in-progress `[/]` items, then items without a time; same date and time keep file order)
+    /// events, then in-progress `[/]` items (`day_rank`), then items without a time; same date and time keep
+    /// file order)
     ///
     /// A multi-day item that spans months is listed once in each month it touches: in the first month on its
     /// start day, in later months on the 1st, at the top of that month.
@@ -754,14 +762,14 @@ impl App {
             entries.extend(months.map(|date| Entry { item, date }));
         }
         // sort_by_key is a stable sort: equal keys keep their order. On the same day, items with an order
-        // number come first, then in-progress items (`false` sorts before `true`), then items carried over
-        // from the previous month, then ones without a time (`None` sorts before `Some`)
+        // number come first, then events, then in-progress items (`day_rank`), then items carried over from
+        // the previous month (`false` sorts before `true`), then ones without a time (`None` sorts before
+        // `Some`)
         entries.sort_by_key(|entry| {
             let continued = Some(entry.date) != entry.item.date;
             (
                 entry.date,
-                order_key(entry.item),
-                !entry.item.in_progress,
+                day_rank(entry.item),
                 !continued,
                 entry.item.time,
             )
@@ -770,8 +778,8 @@ impl App {
     }
 
     /// Items on `day` (calendar checked; a multi-day item counts if it covers that day): items with an
-    /// `order:` number first, smallest first (`Item::order`), then in-progress `[/]` items, then earlier
-    /// starts, items starting the same day by time
+    /// `order:` number first, smallest first (`Item::order`), then events, then in-progress `[/]` items
+    /// (`day_rank`), then earlier starts, items starting the same day by time
     /// (no time first; same time keeps file order). Layout 2's cells and popup, and `a` on the calendar (to
     /// find that day's group) use this
     pub fn items_on(&self, day: Date) -> Vec<&Item> {
@@ -780,7 +788,7 @@ impl App {
             .iter()
             .filter(|item| item.covers(day) && self.is_shown(item))
             .collect();
-        items.sort_by_key(|item| (order_key(item), !item.in_progress, item.date, item.time));
+        items.sort_by_key(|item| (day_rank(item), item.date, item.time));
         items
     }
 
@@ -1876,9 +1884,9 @@ impl App {
     }
 
     /// After the items change in a way that can move the chosen item within its day (`Space`, `/`:
-    /// in-progress items come first; a change made elsewhere), keeps the item on file line `line` chosen in
-    /// the agenda or layout 2's popup; if it is no longer listed (e.g. hidden once done), the choice stays
-    /// at the same position, on the next item
+    /// in-progress tasks come before the other tasks; a change made elsewhere), keeps the item on file line
+    /// `line` chosen in the agenda or layout 2's popup; if it is no longer listed (e.g. hidden once done),
+    /// the choice stays at the same position, on the next item
     fn keep_chosen_line(&mut self, line: usize) {
         match self.focus {
             Focus::Agenda => {

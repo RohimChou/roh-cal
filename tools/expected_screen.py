@@ -321,8 +321,9 @@ def order_mark(order):
 
 
 def order_key(index):
-    """Sorts a day's items with a place on their day first, smallest number first (index = the item's line index)"""
-    return (ORDER[index] is None, ORDER[index] or 0)
+    """Sorts a day's items with a place on their day first, smallest number first, then the events (no box,
+    `MARKERS` is `∙ `) before the tasks (index = the item's line index)"""
+    return (ORDER[index] is None, ORDER[index] or 0, MARKERS[index] != "∙ ")
 
 
 def after_title(words, body):
@@ -395,8 +396,8 @@ def read_items(text, hidden):
 def agenda_entries(items):
     """Each line of the agenda: (day it is listed on, whether it carries over from the previous month, the item).
     An item that crosses months gets one line in every month it touches; in the later months it is listed on
-    the 1st, first in that day (after the day's in-progress items, which always come first). On a day, the
-    items with a place on it (`order:N`) come before all of those, smallest number first"""
+    the 1st, first in that day after the day's in-progress items. On a day, the items with a place on it
+    (`order:N`) come before all of those, smallest number first, then the events, then the in-progress items"""
     entries = []
     for it in items:
         entries.append((it[0], False, it))
@@ -742,7 +743,7 @@ def month_screen(lang, w, h, selected, top, items, groups):
                 c.put(0, week_y(i) + 1 + r, " " + rjust(label, 3), 5)
         week_cells = []  # the lines of each of this row's 7 cells
         # Items on each day of the row (a multi-day item on each of its days): the ones with a place on the day
-        # (`order:N`) first, then in-progress ones, then
+        # (`order:N`) first, then events, then in-progress ones, then
         # by start day and time (items are already sorted that way; sorted() keeps that order among equals)
         day_items = [sorted((it for it in items if it[0] <= d <= (it[4] or it[0])), key=lambda it: (order_key(it[3]), not it[5]))
                      for d in days]
@@ -928,8 +929,8 @@ def week_screen(lang, w, h, first, selected, items, groups):
         put(x, y + bh - 1, "╰" + "─" * iw + "╯")
         if ih <= 0:
             continue
-        # The items with a place on the day (`order:N`) first, then in-progress ones, then by start day and
-        # time (sorted() keeps the file's order among equals)
+        # The items with a place on the day (`order:N`) first, then events, then in-progress ones, then by start
+        # day and time (sorted() keeps the file's order among equals)
         on_day = sorted((it for it in items if it[0] <= day <= (it[4] or it[0])), key=lambda it: (order_key(it[3]), not it[5]))
         n = len(on_day)
         # The selected day's items have the keyboard (CHOSEN): its box starts at item CELL_TOP; a note line on

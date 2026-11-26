@@ -640,8 +640,8 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
             "╭─────────────────────╮╭────────────────────────────────────────╮╭─────────────────────────────────────────────────────────────╮",
             "│ 日曆                ││2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                                   2026/10/17（六） │",
             "│─────────────────────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
-            "│ ◌\u{a0}隱藏全部          ││  10月 40 │                  1   2   3  ││ 10/14 Index the old orders                                  │",
-            "│ ◌\u{a0}隱藏做完的        ││       41 │  4   5   6   7   8   9  10  ││ 10/14 10:30 Dentist appointment                             │",
+            "│ ◌\u{a0}隱藏全部          ││  10月 40 │                  1   2   3  ││ 10/14 10:30 Dentist appointment                             │",
+            "│ ◌\u{a0}隱藏做完的        ││       41 │  4   5   6   7   8   9  10  ││ 10/14 Index the old orders                                  │",
             "│─────────────────────││       42 │ 11  12  13  14⠒ 15  16 [17] ││ 10/20 Ship the v2.4 release                                 │",
             "│ ✓\u{a0}Work            1 ││       43 │ 18  19  20⠂ 21⠂ 22  23  24  ││ 10/21 10:00 Design review                                   │",
             "│   ✓\u{a0}Search revamp 2 ││       44 │ 25  26  27  28  29  30  31  ││                                                             │",
@@ -688,8 +688,8 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
             "│ Calendars           ││  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                                     Sat Oct 17, 2026 │",
             "│─────────────────────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
             "│ ◌\u{a0}Hide all          ││   Oct 40 │                  1   2⠂  3  ││  10/2 Release v2.3                                          │",
-            "│ ◌\u{a0}Hide done         ││       41 │  4   5   6   7   8   9  10  ││ 10/14 Index the old orders                                  │",
-            "│─────────────────────││       42 │ 11  12  13  14⠒ 15  16 [17] ││ 10/14 10:30 Dentist appointment                             │",
+            "│ ◌\u{a0}Hide done         ││       41 │  4   5   6   7   8   9  10  ││ 10/14 10:30 Dentist appointment                             │",
+            "│─────────────────────││       42 │ 11  12  13  14⠒ 15  16 [17] ││ 10/14 Index the old orders                                  │",
             "│ ✓\u{a0}Work            1 ││       43 │ 18  19  20⠂ 21⠂ 22  23  24  ││ 10/20 Ship the v2.4 release                                 │",
             "│   ✓\u{a0}Search revamp 2 ││       44 │ 25  26  27  28  29  30  31  ││ 10/21 10:00 Design review                                   │",
             "│ ✓\u{a0}Personal        1 ││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
@@ -3747,7 +3747,8 @@ fn the_day_popup_lists_every_item_of_the_day_over_the_big_calendar() {
     // date with its arrows 22 + 「 未完成 1 / 已完成 1 」 21 + one line cell + 2 corners = 46 wide, 4 + 2 + 2
     // = 8 rows tall → x 7, y 6; the top border shows the date between ‹ ›, one item per row (like layout 1's agenda, but each item
     // starts with its check box, ✓ once done, or `∙` for an event, and only the multi-day item writes its
-    // dates), the first item is chosen; the bottom row switches to the popup's keys
+    // dates), the events before the tasks, the first item is chosen; the bottom row switches to the popup's
+    // keys
     let text = "- [ ] Buy groceries @2026-10-17 17:30\n- Farmers market @2026-10-17 10:00\n\
                     - [x] Clean the garage @2026-10-17\n- Parents in town @2026-10-16..2026-10-18\n";
     let mut app = month_app(Lang::ZhTw, date(2026, 10, 17), text);
@@ -3760,8 +3761,8 @@ fn the_day_popup_lists_every_item_of_the_day_over_the_big_calendar() {
             "╭ ‹ 2026/10/17（六） › ─ 未完成 1 / 已完成 1 ╮",
             "│                                            │",
             "│  ∙ 10/16~18 Parents in town                │",
-            "│  ✓\u{a0}Clean the garage                        │",
             "│  ∙ 10:00 Farmers market                    │",
+            "│  ✓\u{a0}Clean the garage                        │",
             "│  ◌\u{a0}17:30 Buy groceries                     │",
             "│                                            │",
             "╰────────────────────────────── ✓\u{a0}照日曆分組 ╯",
@@ -3794,14 +3795,14 @@ fn the_day_popup_lists_every_item_of_the_day_over_the_big_calendar() {
     assert_eq!(
         area_rows(buffer, Rect::new(7, 2, 45, 3)),
         [
-            "│  ✓\u{a0}Clean the garage                        ",
             "│  ∙ 10:00 Farmers market                    ",
+            "│  ✓\u{a0}Clean the garage                        ",
             "│  ◌\u{a0}17:30 Buy groceries                     ",
         ]
     );
     assert!((2..5).any(|y| buffer[(52, y)].symbol() == "┃"));
-    // Click the top row (Clean the garage): it gets chosen, the scroll stays; clicking the same spot
-    // again right away (a double click) is still it (no task file, so checking it off writes nothing)
+    // Click the top row (Farmers market): it gets chosen, the scroll stays; clicking the same spot again
+    // right away (a double click) is still it (an event has no box to check)
     app.screen = Rect::new(0, 0, 60, 7);
     let click = |app: &mut App| {
         use ratatui::crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -3817,7 +3818,7 @@ fn the_day_popup_lists_every_item_of_the_day_over_the_big_calendar() {
     let terminal = draw_app(&mut app, 60, 7);
     assert_eq!(
         area_rows(terminal.backend().buffer(), Rect::new(7, 2, 45, 1)),
-        ["│  ✓\u{a0}Clean the garage                        "]
+        ["│  ∙ 10:00 Farmers market                    "]
     );
     assert_eq!(
         terminal.backend().buffer()[(8, 2)].bg,
@@ -4645,32 +4646,33 @@ fn the_day_popup_writes_each_items_calendar_in_front_when_not_grouped() {
     let buffer = terminal.backend().buffer();
     let area = day_area(&app);
     // Not grouped by calendar (◌ on the bottom border): the outermost calendar in a column in front of the
-    // check boxes, as wide as the widest one (4 cells); blank outside a calendar or for a holiday
+    // check boxes, as wide as the widest one (4 cells); blank outside a calendar or for a holiday. The
+    // holiday is an event, so it comes first and is chosen: its path on the bottom border
     assert_eq!(
         area_rows(buffer, area),
         [
             "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
+            "│       ∙ Day off                        │",
             "│       ◌\u{a0}Loose end                      │",
             "│  CAIS ◌\u{a0}Send the report                │",
             "│  Life ◌\u{a0}Pay the fine                   │",
-            "│       ∙ Day off                        │",
             "│                                        │",
-            "╰───────────────────────── ◌\u{a0}By calendar ╯",
+            "╰ Holidays ─────────────── ◌\u{a0}By calendar ╯",
         ]
     );
     // The calendar and the check box are colored like the time: muted, or the whole line's color with a
     // priority (or a holiday's)
     let theme = Theme::default();
-    assert_eq!(buffer[(area.x + 3, area.y + 3)].symbol(), "C");
-    assert_eq!(buffer[(area.x + 3, area.y + 3)].fg, theme.muted);
-    assert_eq!(buffer[(area.x + 3, area.y + 4)].symbol(), "L");
-    assert_eq!(buffer[(area.x + 3, area.y + 4)].fg, theme.priority_high);
-    assert_eq!(buffer[(area.x + 8, area.y + 3)].symbol(), "◌");
-    assert_eq!(buffer[(area.x + 8, area.y + 3)].fg, theme.muted);
-    assert_eq!(buffer[(area.x + 8, area.y + 4)].fg, theme.priority_high);
-    assert_eq!(buffer[(area.x + 8, area.y + 5)].symbol(), "∙");
-    assert_eq!(buffer[(area.x + 8, area.y + 5)].fg, theme.weekend);
+    assert_eq!(buffer[(area.x + 3, area.y + 4)].symbol(), "C");
+    assert_eq!(buffer[(area.x + 3, area.y + 4)].fg, theme.muted);
+    assert_eq!(buffer[(area.x + 3, area.y + 5)].symbol(), "L");
+    assert_eq!(buffer[(area.x + 3, area.y + 5)].fg, theme.priority_high);
+    assert_eq!(buffer[(area.x + 8, area.y + 4)].symbol(), "◌");
+    assert_eq!(buffer[(area.x + 8, area.y + 4)].fg, theme.muted);
+    assert_eq!(buffer[(area.x + 8, area.y + 5)].fg, theme.priority_high);
+    assert_eq!(buffer[(area.x + 8, area.y + 2)].symbol(), "∙");
+    assert_eq!(buffer[(area.x + 8, area.y + 2)].fg, theme.weekend);
     // A calendar with a short name (`short:` in its heading): that instead of the outermost calendar, its
     // first 8 cells (the column is as wide as the widest one, 8 cells); an outermost calendar's name is cut
     // at 8 cells too
@@ -4779,13 +4781,13 @@ fn the_day_popup_lists_items_under_their_calendars_as_a_tree() {
 #[test]
 fn the_day_popup_lists_subtasks_under_their_parent() {
     // 10/17: 「Plan the trip」 has no date, its subtask 「Book flights」 and that one's 「Compare prices」 are
-    // on the day; 「Fly out」 (07:40) comes before Book flights (09:00) by time, but the family stays
+    // on the day; the task 「Fly out」 (07:40) comes before Book flights (09:00) by time, but the family stays
     // together, in the place of its first item (Compare prices, no time). Widest line: 「      ◌ 09:00 Book
     // flights」 25 + border 2 + a blank cell 1 + padding 2 = 30; the top border needs more: 42 (as in
     // `the_day_popup_lists_items_under_their_outermost_calendar`). Expected rows from a separate Python
     // count of the indents
     let text = "# Trip\n- [ ] Plan the trip\n  - [ ] Book flights @2026-10-17 09:00\n\
-                \x20   - [ ] Compare prices @2026-10-17\n- Fly out @2026-10-17 07:40\n";
+                \x20   - [ ] Compare prices @2026-10-17\n- [ ] Fly out @2026-10-17 07:40\n";
     let mut app = month_app(Lang::En, date(2026, 10, 17), text);
     app.screen = Rect::new(0, 0, 80, 25);
     app.focus = Focus::Day;
@@ -4797,13 +4799,13 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
     assert_eq!(
         area_rows(buffer, area),
         [
-            "╭ ‹ Sat Oct 17, 2026 › ─ 2 open / 0 done ╮",
+            "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
             "│  Trip                                  │",
             "│    Plan the trip                       │",
             "│      ◌\u{a0}09:00 Book flights              │",
             "│        ◌\u{a0}Compare prices                │",
-            "│    ∙ 07:40 Fly out                     │",
+            "│    ◌\u{a0}07:40 Fly out                     │",
             "│                                        │",
             "╰───────────────────────── ✓\u{a0}By calendar ╯",
         ]
@@ -4827,12 +4829,12 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
     assert_eq!(
         area_rows(terminal.backend().buffer(), day_area(&app)),
         [
-            "╭ ‹ Sat Oct 17, 2026 › ─ 2 open / 0 done ╮",
+            "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
             "│       Plan the trip                    │",
             "│  Trip   ◌\u{a0}09:00 Book flights           │",
             "│  Trip     ◌\u{a0}Compare prices             │",
-            "│  Trip ∙ 07:40 Fly out                  │",
+            "│  Trip ◌\u{a0}07:40 Fly out                  │",
             "│                                        │",
             "╰ Trip ─────────────────── ◌\u{a0}By calendar ╯",
         ]
@@ -4844,7 +4846,10 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
     app.day_index = 2;
     let terminal = draw_app(&mut app, 60, 7);
     let rows = area_rows(terminal.backend().buffer(), day_area(&app));
-    assert!(rows[3].starts_with("│    ∙ 07:40 Fly out "), "{rows:#?}");
+    assert!(
+        rows[3].starts_with("│    ◌\u{a0}07:40 Fly out "),
+        "{rows:#?}"
+    );
     app.day_index = 0;
     let terminal = draw_app(&mut app, 60, 7);
     let rows = area_rows(terminal.backend().buffer(), day_area(&app));
@@ -5101,7 +5106,7 @@ fn week_app(lang: Lang, selected: Date, text: &str) -> App {
 fn week_view_lists_each_days_items_one_per_line() {
     // 80 × 25: 4 rows of boxes 6, 6, 6, 5 rows tall, two 40-cell boxes a row; just opened, the 7 days start
     // at the selected day (10/12). Each item takes one line like in the day popup (check box or ∙, time,
-    // title), in the month grid's order (in progress first, then without a time, then by time); a title
+    // title), in the month grid's order (events, then in progress, then without a time, then by time); a title
     // too long is cut one cell before the border. Today (10/17) says 「今天」; the 8th box stays blank
     let mut app = week_app(Lang::ZhTw, date(2026, 10, 12), MONTH_TASKS);
     let terminal = draw_app(&mut app, 80, 25);
@@ -5702,9 +5707,9 @@ fn the_agenda_shows_the_owner_and_the_body_mark_after_a_title() {
             "│       41 │  4   5   6   7   8⠂  9  10  ││ 10/13 Fix the flaky login test [Pri┃",
             "│       42 │ 11  12  13⠂[14⠂]15⠂ 16⠖ 17⠖ ││ 10/14 🚧 Build the refund API [Sam]┃",
             "│       43 │ 18  19⠂ 20  21  22  23  24  ││ 10/15 Write the integration tests  ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/16 Review the on-call runbook [K┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/16 14:00 Team demo              ┃",
+            "│          │                             ││ 10/16 Review the on-call runbook [K│",
             "│          │                             ││ 10/16 Rotate the staging certificat│",
-            "│          │                             ││ 10/16 14:00 Team demo              │",
             "│          │                             ││ 10/17 Move the nightly export job t│",
             "│──────────┼─────────────────────────────││─────────────────────────── 3 more ─│",
             "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
@@ -5738,9 +5743,9 @@ fn the_week_view_shows_the_owner_and_the_body_mark_after_a_title() {
             "│                                      ││                                      │",
             "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
             "╭─ Thu 10/15 ──────────────────────────╮╭─ Fri 10/16 ──────────────────────────╮",
-            "│ ◌\u{a0}Write the integration tests        ││ ◌\u{a0}Review the on-call runbook [Kim]   │",
+            "│ ◌\u{a0}Write the integration tests        ││ ∙ 14:00 Team demo                    │",
+            "│                                      ││ ◌\u{a0}Review the on-call runbook [Kim]   │",
             "│                                      ││ ◌\u{a0}Rotate the staging certificates »  │",
-            "│                                      ││ ∙ 14:00 Team demo                    │",
             "│                                      ││                                      │",
             "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
             "╭─ Sat 10/17 today ────────────────────╮╭──────────────────────────────────────╮",
@@ -5790,10 +5795,11 @@ fn the_tasks_page_shows_the_owner_and_the_body_mark_after_a_title() {
 
 #[test]
 fn the_month_grid_leaves_the_owner_out() {
-    // The cells are too narrow: titles only
+    // The cells are too narrow: titles only (41 rows tall: 10/16's cell lists Review the on-call runbook
+    // below the event Team demo)
     let mut app = fields_app(Lang::En);
     (app.view, app.selected) = (View::Month, date(2026, 10, 16));
-    let rows = text_rows(draw_app(&mut app, 120, 31).backend().buffer());
+    let rows = text_rows(draw_app(&mut app, 120, 41).backend().buffer());
     assert!(rows.iter().any(|row| row.contains("Review the")));
     assert!(
         !rows
@@ -6117,8 +6123,8 @@ fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
             "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17 3 Reply to Amy               │",
             "│       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24  ││ 10/17 10 20:00 Call mom            │",
             "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 11 Buy milk                  │",
-            "│          │                             ││ 10/17 🚧 Read                      │",
             "│          │                             ││ 10/17 08:30 Standup                │",
+            "│          │                             ││ 10/17 🚧 Read                      │",
             "│          │                             ││ 10/17 09:00 Review PRs             │",
             "│          │                             ││ 10/19 1 10:00 Plan the sprint      │",
             "│          │                             ││ 10/19~21 2 Offsite                 │",
@@ -6195,8 +6201,8 @@ fn the_week_view_lists_a_days_numbered_items_first_with_their_number() {
             "│ ✓\u{a0}3 Reply to Amy                     ││                                      │",
             "│ ◌\u{a0}10 20:00 Call mom                  ││                                      │",
             "│ ◌\u{a0}11 Buy milk                        ││                                      │",
-            "│ ◌\u{a0}🚧 Read                            ││                                      │",
             "│ ∙ 08:30 Standup                      ││                                      │",
+            "│ ◌\u{a0}🚧 Read                            ││                                      │",
             "│ ◌\u{a0}09:00 Review PRs                   ││                                      │",
             "╰──────────────────────────────────────╯╰──────────────────────────────────────╯",
             "╭─ Mon 10/19 ──────────────────────────╮╭─ Tue 10/20 ──────────────────────────╮",
