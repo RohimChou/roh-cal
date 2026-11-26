@@ -432,7 +432,7 @@ fn areas(screen: Rect, app: &App) -> Areas {
         Constraint::Length(1),
     ])
     .areas(screen);
-    let side_width = if side_fits(screen) && !app.side_hidden {
+    let side_width = if side_fits(screen) && !app.settings.calendar_list.hidden {
         side::width(app)
     } else {
         0

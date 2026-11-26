@@ -519,7 +519,7 @@ fn tab_goes_through_the_side_menu_when_wide() {
     assert_eq!(app.focus, Focus::Side);
     // Hidden: same as when narrow, calendar ⇄ agenda
     let mut app = wide_app_with(GROUPS);
-    app.side_hidden = true;
+    app.settings.calendar_list.hidden = true;
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
     assert_eq!(app.focus, Focus::Calendar);
@@ -1064,13 +1064,27 @@ fn s_hides_the_side_menu_when_wide_and_calls_it_up_when_narrow() {
     press(&mut app, KeyCode::Char('s'));
     press(&mut app, KeyCode::Esc);
     assert_eq!(app.focus, Focus::Calendar);
-    assert!(!app.side_hidden);
-    // Wide enough: hides it, pressing again shows it
+    assert!(!app.settings.calendar_list.hidden);
+    // Wide enough: hides it, pressing again shows it; written to the config file right away, so the next
+    // start remembers it (narrow, nothing was written)
+    let dir = crate::files::test_dir("s-hides-side");
+    let path = dir.join("config.toml");
+    app.config_path = Some(path.clone());
     app.screen = Rect::new(0, 0, 120, 30);
     press(&mut app, KeyCode::Char('s'));
-    assert!(app.side_hidden);
+    assert!(app.settings.calendar_list.hidden);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "[calendar_list]\nhidden = true\n"
+    );
     press(&mut app, KeyCode::Char('s'));
-    assert!(!app.side_hidden);
+    assert!(!app.settings.calendar_list.hidden);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        "[calendar_list]\nhidden = false\n"
+    );
+    app.config_path = None;
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -1149,10 +1163,10 @@ fn widening_keeps_the_side_menu_unless_it_was_hidden() {
     press(&mut app, KeyCode::Char('s'));
     app.resize(Rect::new(0, 0, 120, 20));
     assert_eq!(app.focus, Focus::Side);
-    // Hidden earlier while wide (side_hidden): after widening it is not shown, and the keyboard goes back
+    // Hidden earlier while wide (`[calendar_list] hidden`): after widening it is not shown, and the keyboard goes back
     // to the calendar
     let mut app = app_with(GROUPS);
-    app.side_hidden = true;
+    app.settings.calendar_list.hidden = true;
     app.resize(Rect::new(0, 0, 60, 20));
     press(&mut app, KeyCode::Char('s'));
     assert_eq!(app.focus, Focus::Side);

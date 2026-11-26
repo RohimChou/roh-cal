@@ -40,6 +40,9 @@ pub enum Place {
     View(View),
     /// The calendar list on the left, while it is on screen
     CalendarList,
+    /// The terminal is wide enough for the calendar list at the far left, shown or hidden (narrower, it is
+    /// only called up over the left with `s`)
+    SideRoom,
     /// The day popup (layouts 1 and 2), while it is open
     DayPopup,
 }
@@ -69,6 +72,8 @@ pub enum Row {
     ListWidth,
     /// `[calendar_list] hide_done`
     HideDone,
+    /// `[calendar_list] hidden`
+    Hidden,
     /// `[day_popup] by_calendar`
     ByCalendar,
     /// One role in `[colors]` (a name in `theme::ROLES`): overrides that color of the theme
@@ -90,6 +95,7 @@ pub fn rows() -> Vec<Row> {
         Row::Overflow,
         Row::ListWidth,
         Row::HideDone,
+        Row::Hidden,
         Row::ByCalendar,
     ];
     rows.extend(theme::ROLES.map(Row::Color));
@@ -105,7 +111,7 @@ impl Row {
             Self::Theme | Self::CrossOutDone | Self::TabBar => None,
             Self::RelativeWeeks | Self::FirstDayOfWeek | Self::Dots => Some("calendar"),
             Self::GridLines | Self::CenterCursor | Self::Overflow => Some("month"),
-            Self::ListWidth | Self::HideDone => Some("calendar_list"),
+            Self::ListWidth | Self::HideDone | Self::Hidden => Some("calendar_list"),
             Self::ByCalendar => Some("day_popup"),
             Self::Color(_) => Some("colors"),
         }
@@ -129,6 +135,7 @@ impl Row {
             Self::Dots => Some(PLANNER),
             Self::GridLines | Self::CenterCursor | Self::Overflow => Some(MONTH),
             Self::ListWidth => Some(&[Place::CalendarList]),
+            Self::Hidden => Some(&[Place::SideRoom]),
             Self::ByCalendar => Some(&[Place::DayPopup]),
             // Colors only the calendars draw: week numbers, and in layouts 1 and 2 the year line; the month
             // grid's own: its grid lines and multi-day bars
@@ -171,6 +178,7 @@ impl Row {
             Self::Overflow => "overflow",
             Self::ListWidth => "width",
             Self::HideDone => "hide_done",
+            Self::Hidden => "hidden",
             Self::ByCalendar => "by_calendar",
             Self::Color(role) => role,
         }
@@ -189,6 +197,7 @@ impl Row {
             Self::CenterCursor => Some(&mut settings.month.center_cursor),
             Self::Overflow => Some(&mut settings.month.overflow),
             Self::HideDone => Some(&mut settings.calendar_list.hide_done),
+            Self::Hidden => Some(&mut settings.calendar_list.hidden),
             Self::ByCalendar => Some(&mut settings.day_popup.by_calendar),
         }
     }
@@ -220,6 +229,7 @@ impl Row {
             Self::CenterCursor => on_off(settings.month.center_cursor),
             Self::Overflow => on_off(settings.month.overflow),
             Self::HideDone => on_off(settings.calendar_list.hide_done),
+            Self::Hidden => on_off(settings.calendar_list.hidden),
             Self::ByCalendar => on_off(settings.day_popup.by_calendar),
             Self::ListWidth => settings
                 .calendar_list
@@ -347,6 +357,7 @@ impl App {
         match place {
             Place::View(view) => self.view == view,
             Place::CalendarList => self.side_shown() || ui::side_overlay(self).is_some(),
+            Place::SideRoom => ui::side_fits(self.screen),
             Place::DayPopup => self.focus == Focus::Day,
         }
     }
@@ -438,6 +449,7 @@ impl App {
         }
         row.change(&mut self.settings, step);
         self.apply_theme();
+        self.leave_hidden_side();
     }
 
     /// Mouse while the settings page is open: the wheel chooses the row above / below; clicking a row =

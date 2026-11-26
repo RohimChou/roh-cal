@@ -381,8 +381,6 @@ pub struct App {
     pub headings: Vec<HeadingLine>,
     /// Calendars in the side menu, in task file order
     pub groups: Vec<Group>,
-    /// The side menu was hidden with `s`
-    pub side_hidden: bool,
     /// Which row is chosen in the side menu (read it with `chosen_side_row`); used only when the keyboard is
     /// there
     pub side_row: SideRow,
@@ -509,7 +507,6 @@ impl App {
             today,
             selected: today,
             groups: Group::list(&items, &[]),
-            side_hidden: false,
             side_row: SideRow::Calendar(0),
             side_top: 0,
             side_archive_top: 0,
@@ -815,7 +812,7 @@ impl App {
     /// Whether the side menu takes up space at the far left: the terminal is wide enough and `s` has not
     /// hidden it (the one called up over the left when narrow does not count)
     fn side_shown(&self) -> bool {
-        ui::side_fits(self.screen) && !self.side_hidden
+        ui::side_fits(self.screen) && !self.settings.calendar_list.hidden
     }
 
     /// Records the terminal size. If the terminal gets wide enough while the side menu is hidden and has the
@@ -823,7 +820,13 @@ impl App {
     /// (when narrow, the keyboard in the side menu = it is shown over the left side and still works)
     fn resize(&mut self, screen: Rect) {
         self.screen = screen;
-        if self.focus == Focus::Side && ui::side_fits(screen) && self.side_hidden {
+        self.leave_hidden_side();
+    }
+
+    /// The keyboard is in the side menu but the side menu is hidden while the terminal is wide enough (the
+    /// terminal got wider, or the settings page hid it): the keyboard goes back to the main pane
+    fn leave_hidden_side(&mut self) {
+        if self.focus == Focus::Side && !self.side_shown() && ui::side_fits(self.screen) {
             self.focus = self.home_focus();
         }
     }
@@ -1042,10 +1045,12 @@ impl App {
             KeyCode::Char(']') if self.view != View::Tasks && self.focus != Focus::Side => {
                 self.jump_month(1)
             }
-            // Terminal wide enough: hide / show the side menu; when hiding it while it has the keyboard,
-            // go back to the main pane
+            // Terminal wide enough: hide / show the side menu (saved to the config file right away, so the
+            // next start remembers it); when hiding it while it has the keyboard, go back to the main pane
             KeyCode::Char('s') if ui::side_fits(self.screen) => {
-                self.side_hidden = !self.side_hidden;
+                let before = self.settings.clone();
+                self.settings.calendar_list.hidden = !before.calendar_list.hidden;
+                self.save_switch(&before);
                 if self.focus == Focus::Side {
                     self.focus = self.home_focus();
                 }

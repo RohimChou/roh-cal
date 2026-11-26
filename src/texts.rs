@@ -1218,12 +1218,14 @@ impl Texts {
             (Lang::En, Place::View(View::Week)) => "4 week",
             (Lang::En, Place::CalendarList) => "calendar list",
             (Lang::En, Place::DayPopup) => "day popup",
+            (Lang::En, Place::SideRoom) => "a terminal 120+ wide",
             (Lang::ZhTw, Place::View(View::Planner)) => "1 月曆",
             (Lang::ZhTw, Place::View(View::Month)) => "2 大月曆",
             (Lang::ZhTw, Place::View(View::Tasks)) => "3 任務頁",
             (Lang::ZhTw, Place::View(View::Week)) => "4 週",
             (Lang::ZhTw, Place::CalendarList) => "日曆清單",
             (Lang::ZhTw, Place::DayPopup) => "那天的事",
+            (Lang::ZhTw, Place::SideRoom) => "120 格寬以上",
         };
         let names: Vec<&str> = places.iter().map(name).collect();
         match self.lang {
@@ -1275,6 +1277,8 @@ impl Texts {
             (Lang::ZhTw, Row::ListWidth) => "日曆清單寬度：h 窄、l 寬、r 自動",
             (Lang::En, Row::HideDone) => "Hide done tasks everywhere",
             (Lang::ZhTw, Row::HideDone) => "做完的任務藏起來（日曆清單也能切）",
+            (Lang::En, Row::Hidden) => "Hide the calendar list (s too)",
+            (Lang::ZhTw, Row::Hidden) => "日曆清單藏起來（s 也能切）",
             (Lang::En, Row::ByCalendar) => "Day popup: items under their calendar",
             (Lang::ZhTw, Row::ByCalendar) => "那天的事：照日曆分組",
             (Lang::En, Row::Color(_)) => "Color: l next, e custom, r reset",

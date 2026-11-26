@@ -70,9 +70,9 @@ fn closing_saves_only_what_changed_and_says_when_it_cannot() {
 #[test]
 fn color_rows_go_through_the_palette_and_keep_only_overrides() {
     let mut app = app_with_settings();
-    // Row 13 is text's color: l switches to the palette's next color
+    // Row 14 is text's color: l switches to the palette's next color
     // (subtext0), records it in [colors], and the screen changes right away
-    for _ in 0..12 {
+    for _ in 0..13 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -237,26 +237,54 @@ fn the_first_day_of_week_is_lit_only_with_a_calendar_on_screen() {
 fn rows_about_the_calendar_list_or_the_day_popup_are_lit_only_while_it_is_on_screen() {
     let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
     let lit = |app: &App| {
-        [Row::ListWidth, Row::ByCalendar, Row::Color("checked")].map(|row| row.applies_here(app))
+        [
+            Row::ListWidth,
+            Row::ByCalendar,
+            Row::Color("checked"),
+            Row::Hidden,
+        ]
+        .map(|row| row.applies_here(app))
     };
     // 130 wide: the calendar list is on the left; the day popup is closed
     app.screen = Rect::new(0, 0, 130, 30);
-    assert_eq!(lit(&app), [true, false, true]);
-    // Hidden with `s`: neither is on screen
-    app.side_hidden = true;
-    assert_eq!(lit(&app), [false, false, false]);
+    assert_eq!(lit(&app), [true, false, true, true]);
+    // Hidden with `s`: neither is on screen; `hidden` still is lit (it brings the list back)
+    app.settings.calendar_list.hidden = true;
+    assert_eq!(lit(&app), [false, false, false, true]);
     // The day popup open
     app.view = View::Month;
     app.focus = super::super::Focus::Day;
-    assert_eq!(lit(&app), [false, true, true]);
-    // 100 wide (no room for the list) with it called up over the left by `s`
+    assert_eq!(lit(&app), [false, true, true, true]);
+    // 100 wide (no room for the list) with it called up over the left by `s`; `hidden` changes nothing
+    // here
     app.screen = Rect::new(0, 0, 100, 30);
     app.focus = super::super::Focus::Side;
-    assert_eq!(lit(&app), [true, false, true]);
+    assert_eq!(lit(&app), [true, false, true, false]);
     // A row for a view: only on that view
     assert!(Row::GridLines.applies_here(&app));
     app.view = View::Tasks;
     assert!(!Row::GridLines.applies_here(&app));
+}
+
+#[test]
+fn hiding_the_calendar_list_on_the_settings_page_takes_the_keyboard_out_of_it() {
+    // 130 wide, keyboard in the calendar list: `l` on the `hidden` row hides it, and the keyboard goes
+    // back to the calendar while the settings page stays open
+    let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
+    app.screen = Rect::new(0, 0, 130, 30);
+    app.focus = super::super::Focus::Side;
+    press(&mut app, KeyCode::Char(','));
+    let hidden = rows()
+        .iter()
+        .position(|&row| row == Row::Hidden)
+        .expect("row");
+    for _ in 0..hidden {
+        press(&mut app, KeyCode::Char('j'));
+    }
+    press(&mut app, KeyCode::Char('l'));
+    assert!(app.settings.calendar_list.hidden);
+    assert_eq!(app.focus, super::super::Focus::Calendar);
+    assert!(app.settings_page().is_some());
 }
 
 #[test]
@@ -284,10 +312,11 @@ fn every_switch_has_a_row() {
             CalendarListSettings {
                 width: _,
                 hide_done: _,
+                hidden: _,
             },
         day_popup: DayPopupSettings { by_calendar: _ },
     } = Settings::default();
-    assert_eq!(rows().len(), 12 + theme::ROLES.len());
+    assert_eq!(rows().len(), 13 + theme::ROLES.len());
 }
 
 #[test]

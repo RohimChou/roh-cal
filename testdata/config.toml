@@ -35,6 +35,8 @@ overflow = false
 width = 30
 # Hide done tasks (and their subtasks) everywhere; also switched at the bottom of the list (default false)
 hide_done = true
+# Hide the list (`s` switches it and saves it here; default false)
+hidden = true
 
 # The popup with one day's items (Enter on the calendar)
 [day_popup]

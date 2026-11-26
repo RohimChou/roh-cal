@@ -348,7 +348,7 @@ fn the_side_menu_needs_120_columns() {
     assert_eq!(areas(Rect::new(0, 0, 119, 20), &app).side.width, 0);
     assert_eq!(areas(Rect::new(0, 0, 120, 20), &app).side.width, 22);
     // `s` hides it: the calendar moves back to the far left
-    app.side_hidden = true;
+    app.settings.calendar_list.hidden = true;
     let hidden = areas(Rect::new(0, 0, 120, 20), &app);
     assert_eq!((hidden.side.width, hidden.calendar.x), (0, 0));
 }
@@ -558,7 +558,7 @@ fn side_menu_lists_the_calendars_when_wide() {
     assert_eq!(cell(0, 1), ("╭", theme.line));
     // `s` hides it: the calendar moves back to the far left,
     // and the key hints still have `s` (press it again to open)
-    app.side_hidden = true;
+    app.settings.calendar_list.hidden = true;
     assert_eq!(
         text_rows(draw_app(&mut app, 128, 15).backend().buffer()),
         [

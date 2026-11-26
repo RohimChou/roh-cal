@@ -86,9 +86,9 @@ fn settings_list_theme_switches_and_colors_like_the_config_file() {
     // 16; tokyo-night's terminal_black with its swatch, 17) + 2 blank cells, 43 cells, where the
     // descriptions fit; the key hints on the bottom border are wider (5 groups, 30 cells, + 4 ` | ` + a
     // blank at each end = 44), so the inside is 44 cells;
-    // no blank lines; `[colors]` shows its first 10 colors (17 more below): 32 rows tall
+    // no blank lines; `[colors]` shows its first 10 colors (17 more below): 33 rows tall
     let (_, area, rows, buffer) = draw(SettingsPage::default(), 44);
-    assert_eq!(area, Rect::new(12, 6, 46, 32));
+    assert_eq!(area, Rect::new(12, 6, 46, 33));
     assert_eq!(
         rows,
         [
@@ -107,6 +107,7 @@ fn settings_list_theme_switches_and_colors_like_the_config_file() {
             "│  [calendar_list]                           │",
             "│    width               auto                │",
             "│    hide_done           off                 │",
+            "│    hidden              off                 │",
             "│  [day_popup]                               │",
             "│    by_calendar         on                  │",
             "│  [colors]                                  │",
@@ -287,13 +288,13 @@ fn colors_scroll_inside_their_section() {
         app.settings_page().map(|page| (page.top, page.colors_top)),
         Some((0, 5))
     );
-    assert_eq!(rows[18], "│    week_number            yellow           │");
-    assert_eq!(rows[27], "│    checked                mauve            │");
-    // The scrollbar beside the colors (x 45, rows 18-27): its thumb moved down from the top, and the
+    assert_eq!(rows[19], "│    week_number            yellow           │");
+    assert_eq!(rows[28], "│    checked                mauve            │");
+    // The scrollbar beside the colors (x 45, rows 19-28): its thumb moved down from the top, and the
     // rows above `[colors]` keep a plain border
     let border = |dy: u16| cell(&buffer, area, 45, dy).symbol().to_string();
-    assert_eq!(border(18), "│");
-    assert!((19..=27).any(|dy| border(dy) == "┃"));
+    assert_eq!(border(19), "│");
+    assert!((20..=28).any(|dy| border(dy) == "┃"));
     assert_eq!(border(5), "│");
     // Back up to text: `[colors]` scrolls back to its first color; a row above `[colors]` keeps it
     let page = SettingsPage {

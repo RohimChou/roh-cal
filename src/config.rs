@@ -172,7 +172,8 @@ impl Default for MonthSettings {
     }
 }
 
-/// The calendar list (the config file's `[calendar_list]`); defaults: auto width, done tasks shown
+/// The calendar list (the config file's `[calendar_list]`); defaults: auto width, done tasks shown, the list
+/// shown
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct CalendarListSettings {
@@ -182,6 +183,9 @@ pub struct CalendarListSettings {
     pub width: Option<u16>,
     /// Hide done tasks (and their subtasks) everywhere; switched at the bottom of the calendar list too
     pub hide_done: bool,
+    /// The list is hidden (`s` while the terminal is wide enough); a narrow terminal never shows it at the
+    /// far left anyway
+    pub hidden: bool,
 }
 
 impl CalendarListSettings {
