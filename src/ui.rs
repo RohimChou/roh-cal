@@ -11,6 +11,7 @@ pub use editor::EditorClick;
 mod help;
 mod month;
 mod months;
+mod notes;
 mod picker;
 mod planner;
 mod settings;
@@ -36,8 +37,14 @@ use ratatui::{
 /// The terminal must be at least this wide to draw the side menu
 const SIDE_MIN_WIDTH: u16 = 120;
 
-/// Which layout each of the keys `1` `2` `3` `4` switches to
-const VIEW_KEYS: [View; 4] = [View::Planner, View::Month, View::Tasks, View::Week];
+/// Which layout each of the keys `1` `2` `3` `4` `5` switches to
+const VIEW_KEYS: [View; 5] = [
+    View::Planner,
+    View::Month,
+    View::Tasks,
+    View::Week,
+    View::Day,
+];
 
 /// Where the edit box is (so a mouse click outside it can cancel); nothing while it is closed
 pub fn editor_area(app: &App) -> Rect {
@@ -59,30 +66,39 @@ pub fn hash_list_area(app: &App, editor: &Editor) -> Option<(Rect, usize)> {
     editor::list_area(app, app.screen, editor, app.lang.texts().hash_list_keys)
 }
 
+/// Where the day popup lays itself out: centered on the main view, or the day page's left pane
+fn day_bounds(app: &App) -> Rect {
+    let areas = areas(app.screen, app);
+    match app.view {
+        View::Day => areas.day_list,
+        View::Planner | View::Month | View::Tasks | View::Week => areas.main,
+    }
+}
+
 /// Where layout 2's day popup (that day's items) is on screen (so a mouse click outside it can close it)
 pub fn day_area(app: &App) -> Rect {
-    day::area(app, areas(app.screen, app).main)
+    day::area(app, day_bounds(app))
 }
 
 /// Where the switch on the day popup's bottom border is (so a click can flip it)
 pub fn day_switch_area(app: &App) -> Rect {
-    day::switch_area(app, areas(app.screen, app).main)
+    day::switch_area(app, day_bounds(app))
 }
 
 /// Which arrow on the day popup's top border a mouse click at (`column`, `row`) hits: -1 = the previous
 /// day, 1 = the next (see `day::arrow_at`)
 pub fn day_arrow_at(app: &App, column: u16, row: u16) -> Option<i64> {
-    day::arrow_at(app, areas(app.screen, app).main, column, row)
+    day::arrow_at(app, day_bounds(app), column, row)
 }
 
 /// Which item in the popup a mouse click at (`column`, `row`) hits (its index in `App::day_items`)
 pub fn day_item_at(app: &App, column: u16, row: u16) -> Option<usize> {
-    day::item_at(app, areas(app.screen, app).main, column, row)
+    day::item_at(app, day_bounds(app), column, row)
 }
 
 /// Which title character in the popup is at (`column`, `row`) (see `day::text_at`)
 pub fn day_text_at(app: &App, column: u16, row: u16, clamp: bool) -> Option<TextSpot> {
-    day::text_at(app, areas(app.screen, app).main, column, row, clamp)
+    day::text_at(app, day_bounds(app), column, row, clamp)
 }
 
 /// What a click at (`column`, `row`) means while the confirm box is open: `Some(true)` = its yes button,
@@ -391,7 +407,7 @@ pub fn on_side_border(app: &App, column: u16, row: u16) -> bool {
 pub fn cell_items(app: &App, day: Date) -> Vec<&Item> {
     match app.view {
         View::Month => month::cell_items(app, day),
-        View::Planner | View::Tasks | View::Week => app.items_on(day),
+        View::Planner | View::Tasks | View::Week | View::Day => app.items_on(day),
     }
 }
 
@@ -402,7 +418,7 @@ pub fn cells_show_items(app: &App) -> bool {
     match app.view {
         View::Month => month::shows_items(main, app),
         View::Week => week::shows_items(main),
-        View::Planner | View::Tasks => false,
+        View::Planner | View::Tasks | View::Day => false,
     }
 }
 
@@ -420,6 +436,10 @@ struct Areas {
     /// Right side of layout 1: the agenda, on the same rows as the
     /// calendar box; its header shows the selected day on the right
     agenda: Rect,
+    /// Left half of the day page: the selected day's items (the day popup's list)
+    day_list: Rect,
+    /// Right half of the day page: the notes
+    notes: Rect,
     /// Bottom row: the key hints
     hints: Rect,
 }
@@ -449,12 +469,16 @@ fn areas(screen: Rect, app: &App) -> Areas {
         Constraint::Fill(1),
     ])
     .areas(main);
+    let [day_list, notes] =
+        Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(main);
     Areas {
         tabs,
         side,
         main,
         calendar,
         agenda,
+        day_list,
+        notes,
         hints,
     }
 }
@@ -502,6 +526,8 @@ pub fn click_at(app: &App, column: u16, row: u16) -> Option<Click> {
         View::Month => month::click_at(areas.main, app, column, row),
         View::Tasks => tasks::click_at(areas.main, app, column, row),
         View::Week => week::click_at(areas.main, app, column, row),
+        // The list takes its clicks the popup's way (`App::on_day_page_list`)
+        View::Day => None,
     }
 }
 
@@ -518,6 +544,8 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         main: main_area,
         calendar: calendar_area,
         agenda: agenda_area,
+        day_list: day_list_area,
+        notes: notes_area,
         hints,
     } = areas(frame.area(), app);
     // Bottom row: rescheduling (which item is moving, how to confirm) > notice (write failed, reloaded; the
@@ -539,10 +567,11 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         // The tasks page has its own key hints; while layout 2's popup or the calendar list has the keyboard,
         // show its keys
         let line = match app.view {
+            View::Day if app.focus == Focus::Day => hints_line(app, texts.hints_day_page),
             _ if app.focus == Focus::Day => hints_line(app, texts.hints_day),
             _ if app.focus == Focus::Side => hints_line(app, texts.hints_side),
             View::Tasks => hints_line(app, texts.hints_tasks),
-            View::Planner | View::Month | View::Week => hints_line(app, texts.hints),
+            View::Planner | View::Month | View::Week | View::Day => hints_line(app, texts.hints),
         };
         frame.render_widget(line, hints);
     }
@@ -570,6 +599,10 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         View::Month => month::render(frame, main_area, app),
         View::Tasks => tasks::render(frame, main_area, app),
         View::Week => week::render(frame, main_area, app),
+        View::Day => {
+            day::render(frame, day_list_area, app);
+            notes::render(frame, notes_area, app);
+        }
     }
     // The side menu called up on a narrow screen: drawn over the left of the main view
     if let Some(area) = side_overlay_in(frame.area(), app) {

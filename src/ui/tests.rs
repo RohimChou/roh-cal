@@ -81,7 +81,7 @@ fn calendar_from_this_month_down_with_a_thick_line_between_years() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5",
             "╭────────────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  │",
             "│──────────┼─────────────────────────────│",
@@ -161,7 +161,7 @@ fn selection_brackets_and_the_month_on_top() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5",
             "╭────────────────────────────────────────╮",
             "│2027年 週 │ 日  一  二  三  四  五  六  │",
             "│──────────┼─────────────────────────────│",
@@ -234,7 +234,7 @@ fn calendar_scrolls_up_into_earlier_months() {
     assert_eq!(
         text_rows(draw_app(&mut app, 42, 11).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5",
             "╭────────────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  │",
             "│──────────┼─────────────────────────────│",
@@ -533,7 +533,7 @@ fn side_menu_lists_the_calendars_when_wide() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────╮╭────────────────────────────────────────╮╭──────────────────────────────────────────────╮",
             "│ 日曆                               ││2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                    2026/10/17（六） │",
             "│────────────────────────────────────││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
@@ -568,7 +568,7 @@ fn side_menu_lists_the_calendars_when_wide() {
     assert_eq!(
         text_rows(draw_app(&mut app, 128, 15).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                                                          2026/10/17（六） │",
             "│──────────┼─────────────────────────────││────────────────────────────────────────────────────────────────────────────────────│",
@@ -597,7 +597,7 @@ fn unchecked_calendars_hide_their_items() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────────────╮╭────────────────────────────────────────╮╭──────────────────────────────────────────────╮",
             "│ Calendars                          ││  2026 Wk │ Mo  Tu  We  Th  Fr  Sa  Su  ││ Agenda                      Sat Oct 17, 2026 │",
             "│────────────────────────────────────││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
@@ -642,7 +642,7 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭─────────────────────╮╭────────────────────────────────────────╮╭─────────────────────────────────────────────────────────────╮",
             "│ 日曆                ││2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                                   2026/10/17（六） │",
             "│─────────────────────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
@@ -689,7 +689,7 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭─────────────────────╮╭────────────────────────────────────────╮╭─────────────────────────────────────────────────────────────╮",
             "│ Calendars           ││  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                                     Sat Oct 17, 2026 │",
             "│─────────────────────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
@@ -892,7 +892,7 @@ fn agenda_lists_each_months_items_next_to_it() {
     assert_eq!(
         text_rows(draw_app(&mut app, 77, 23).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -928,7 +928,7 @@ fn the_calendar_without_dots() {
     assert_eq!(
         text_rows(draw_app(&mut app, 77, 23).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -963,7 +963,7 @@ fn the_agenda_stays_one_column_when_wide() {
     assert_eq!(
         text_rows(draw_app(&mut app, 102, 15).backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                                  Sat Oct 17, 2026 │",
             "│──────────┼─────────────────────────────││──────────────────────────────────────────────────────────│",
@@ -1134,7 +1134,7 @@ fn agenda_focus_highlights_the_chosen_item() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -1240,7 +1240,7 @@ fn a_busy_month_scrolls_inside_while_choosing_items() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/20（二） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -1280,7 +1280,7 @@ fn the_agenda_follows_the_calendar() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/20（二） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -1376,7 +1376,7 @@ fn a_hint_tells_how_many_more_items_a_month_has() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項        2026/10/5（一） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -2071,7 +2071,7 @@ fn multi_day_items_are_listed_once_per_month() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 一  二  三  四  五  六  日  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -2131,7 +2131,7 @@ fn multi_day_items_are_listed_once_per_month() {
     assert_eq!(
         text_rows(draw_app(&mut app, 77, 31).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 一  二  三  四  五  六  日  ││ 重要事項        2026/11/2（一） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
@@ -2408,7 +2408,7 @@ fn the_agenda_header_keeps_the_whole_date_when_narrow() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭───────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││  2026/10/17（六） │",
             "│──────────┼─────────────────────────────││───────────────────│",
@@ -2424,7 +2424,7 @@ fn the_agenda_header_keeps_the_whole_date_when_narrow() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────────────────╮╭────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││   2026/10/17（六） │",
             "│──────────┼─────────────────────────────││────────────────────│",
@@ -2449,7 +2449,7 @@ fn month_view_fills_the_space_with_six_equal_weeks() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 30).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2486,7 +2486,7 @@ fn month_view_fills_the_space_with_six_equal_weeks() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 28).backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────── Sat Oct 17, 2026 ──────────────────────────────╮",
             "│  Wk   Su         Mo         Tu         We        Th        Fr        Sa      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2536,7 +2536,7 @@ fn month_view_lists_each_days_items_in_its_cell() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 31).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2574,7 +2574,7 @@ fn month_view_lists_each_days_items_in_its_cell() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 25).backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────── Sat Oct 17, 2026 ──────────────────────────────╮",
             "│  Wk   Su         Mo         Tu         We        Th        Fr        Sa      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2607,7 +2607,7 @@ fn month_view_lists_each_days_items_in_its_cell() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2687,7 +2687,7 @@ fn month_view_with_the_side_menu_hides_unchecked_calendars() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────╮╭─────────────────────────────────────── 2026/10/17（六） ────────────────────────────────────────╮",
             "│ 日曆               ││  週   一            二           三           四           五           六           日         │",
             "│────────────────────│├─────┬─────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┤",
@@ -2718,7 +2718,7 @@ fn month_view_with_the_side_menu_hides_unchecked_calendars() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────╮╭─────────────────────────────────────── 2026/10/17（六） ────────────────────────────────────────╮",
             "│ 日曆               ││  週   一            二           三           四           五           六           日         │",
             "│────────────────────│├─────┬─────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┤",
@@ -2763,7 +2763,7 @@ fn month_view_without_grid_lines_gives_the_cells_more_room() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 25).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週  一         二         三         四        五        六        日       │",
             "│  40  28         29         30        │1 10月    2         3         4        │",
@@ -2845,7 +2845,7 @@ fn month_view_keeps_the_selected_week_in_the_middle() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2870,7 +2870,7 @@ fn month_view_keeps_the_selected_week_in_the_middle() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/11/2（一） ───────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2901,7 +2901,7 @@ fn weeks_start_on_monday_when_set() {
     assert_eq!(
         text_rows(draw_app(&mut app, 42, 15).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5",
             "╭────────────────────────────────────────╮",
             "│2026年 週 │ 一  二  三  四  五  六  日  │",
             "│──────────┼─────────────────────────────│",
@@ -2924,7 +2924,7 @@ fn weeks_start_on_monday_when_set() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────── Sat Oct 17, 2026 ──────────────────────────────╮",
             "│  Wk   Mo         Tu         We         Th        Fr        Sa        Su      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -2999,7 +2999,7 @@ fn relative_week_numbers_in_both_layouts() {
     assert_eq!(
         text_rows(draw_app(&mut app, 42, 15).backend().buffer()),
         [
-            " ┃ 1 月曆   2 大月曆   3 任務   4 週",
+            " ┃ 1 月曆   2 大月曆   3 任務   4 週   5",
             "╭────────────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  │",
             "│──────────┼─────────────────────────────│",
@@ -3021,7 +3021,7 @@ fn relative_week_numbers_in_both_layouts() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -3055,7 +3055,7 @@ fn month_view_lists_a_multi_day_item_on_each_of_its_days() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/17（六） ──────────────────────────────╮",
             "│  週   一         二         三         四        五        六        日      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -3179,7 +3179,7 @@ fn tasks_page_with_collapsed_calendars() {
     assert_eq!(
         text_rows(draw_app(&mut app, 60, 22).backend().buffer()),
         [
-            "   1 calendar   2 month ┃ 3 tasks   4 week",
+            "   1 calendar   2 month ┃ 3 tasks   4 week   5 day",
             "╭──────────────────────────────────────────────────────────╮",
             "│ Tasks                                                    │",
             "│──────────────────────────────────────────────────────────│",
@@ -3220,7 +3220,7 @@ fn tasks_page_lists_calendars_inside_calendars_as_a_tree() {
     assert_eq!(
         text_rows(draw_app(&mut app, 60, 23).backend().buffer()),
         [
-            "   1 calendar   2 month ┃ 3 tasks   4 week",
+            "   1 calendar   2 month ┃ 3 tasks   4 week   5 day",
             "╭──────────────────────────────────────────────────────────╮",
             "│ Tasks                                                    │",
             "│──────────────────────────────────────────────────────────│",
@@ -3316,7 +3316,7 @@ fn tasks_page_lists_the_file_as_a_tree() {
     assert_eq!(
         text_rows(draw_app(&mut app, 70, 30).backend().buffer()),
         [
-            "   1 月曆   2 大月曆 ┃ 3 任務   4 週",
+            "   1 月曆   2 大月曆 ┃ 3 任務   4 週   5 當天",
             "╭────────────────────────────────────────────────────────────────────╮",
             "│ 任務                                                      1 處寫錯 │",
             "│────────────────────────────────────────────────────────────────────│",
@@ -3356,7 +3356,7 @@ fn tasks_page_lists_the_file_as_a_tree() {
     assert_eq!(
         text_rows(draw_app(&mut app, 70, 16).backend().buffer()),
         [
-            "   1 calendar   2 month ┃ 3 tasks   4 week",
+            "   1 calendar   2 month ┃ 3 tasks   4 week   5 day",
             "╭────────────────────────────────────────────────────────────────────╮",
             "│ Tasks                                                 1 mistake(s) │",
             "│────────────────────────────────────────────────────────────────────│",
@@ -3504,7 +3504,7 @@ fn tasks_page_points_at_format_mistakes() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆   2 大月曆 ┃ 3 任務   4 週",
+            "   1 月曆   2 大月曆 ┃ 3 任務   4 週   5 當天",
             "╭────────────────────────────────────────────────────────────────────╮",
             "│ 任務                                                      1 處寫錯 │",
             "│────────────────────────────────────────────────────────────────────│",
@@ -3548,7 +3548,7 @@ fn tasks_page_with_the_side_menu() {
     assert_eq!(
         text_rows(draw_app(&mut app, 121, 16).backend().buffer()),
         [
-            "   1 月曆   2 大月曆 ┃ 3 任務   4 週",
+            "   1 月曆   2 大月曆 ┃ 3 任務   4 週   5 當天",
             "╭──────────────────────╮╭───────────────────────────────────────────────────────────────────────────────────────────────╮",
             "│ 日曆                 ││ 任務                                                                                 1 處寫錯 │",
             "│──────────────────────││───────────────────────────────────────────────────────────────────────────────────────────────│",
@@ -3866,7 +3866,7 @@ fn month_view_scrolls_a_row_at_a_time() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────── Mon Nov 16, 2026 ──────────────────────────────╮",
             "│  Wk   Su         Mo         Tu         We        Th        Fr        Sa      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -3893,7 +3893,7 @@ fn month_view_scrolls_a_row_at_a_time() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/9/20（日） ───────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -4115,7 +4115,7 @@ fn month_view_puts_the_week_across_the_new_year_on_one_row() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────── Fri Jan 1, 2027 ───────────────────────────────╮",
             "│  Wk   Su         Mo         Tu         We        Th        Fr        Sa      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┰─────────┬─────────┤",
@@ -4192,7 +4192,7 @@ fn month_view_without_grid_lines_draws_only_the_months_edges() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭─────────────────────────────── 2027/1/1（五） ───────────────────────────────╮",
             "│  週  日         一         二         三        四        五        六       │",
             "│   1  27         28         29         30        31       ┃1 1月     2        │",
@@ -5033,24 +5033,31 @@ fn the_tab_bar_lists_the_views_and_lights_the_shown_one() {
     let mut app = App::new(Lang::En, date(2026, 10, 17), Vec::new());
     assert_eq!(
         top(&mut app, 60),
-        " ┃ 1 calendar   2 month   3 tasks   4 week"
+        " ┃ 1 calendar   2 month   3 tasks   4 week   5 day"
     );
     app.view = View::Tasks;
     app.focus = Focus::Tasks;
     assert_eq!(
         top(&mut app, 60),
-        "   1 calendar   2 month ┃ 3 tasks   4 week"
+        "   1 calendar   2 month ┃ 3 tasks   4 week   5 day"
     );
     app.view = View::Week;
     app.focus = Focus::Calendar;
     assert_eq!(
         top(&mut app, 60),
-        "   1 calendar   2 month   3 tasks ┃ 4 week"
+        "   1 calendar   2 month   3 tasks ┃ 4 week   5 day"
     );
+    app.view = View::Day;
+    app.focus = Focus::Day;
+    assert_eq!(
+        top(&mut app, 60),
+        "   1 calendar   2 month   3 tasks   4 week ┃ 5 day"
+    );
+    app.focus = Focus::Calendar;
     app.view = View::Month;
     assert_eq!(
         top(&mut app, 60),
-        "   1 calendar ┃ 2 month   3 tasks   4 week"
+        "   1 calendar ┃ 2 month   3 tasks   4 week   5 day"
     );
     // Colors (layout 2 shown: its bar at x 14, 「 2 month 」 at x 15-23; nord-bright, computed apart): the
     // whole tab on one background, the selection color #5c5366 a quarter of the way to the theme's
@@ -5086,7 +5093,10 @@ fn the_tab_bar_lists_the_views_and_lights_the_shown_one() {
     assert!((14..=23).all(|x| buffer[(x, 0)].bg == app.theme.selection));
     // In Chinese; on a narrow screen the end is cut off
     let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
-    assert_eq!(top(&mut app, 60), " ┃ 1 月曆   2 大月曆   3 任務   4 週");
+    assert_eq!(
+        top(&mut app, 60),
+        " ┃ 1 月曆   2 大月曆   3 任務   4 週   5 當天"
+    );
     assert_eq!(top(&mut app, 25), " ┃ 1 月曆   2 大月曆   3");
 }
 
@@ -5139,7 +5149,7 @@ fn week_view_lists_each_days_items_one_per_line() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭─ 10/12（一） ────────────────────────╮╭─ 10/13（二） ────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5182,7 +5192,7 @@ fn week_view_lists_each_days_items_one_per_line() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Mon 10/12 ──────────────────────────╮╭─ Tue 10/13 ──────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5211,7 +5221,7 @@ fn week_view_lists_a_multi_day_item_on_each_of_its_days() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Wed 10/28 ──────────────────────────╮╭─ Thu 10/29 ──────────────────────────╮",
             "│ ∙ 10/28~11/3 Manager OOO             ││ ∙ 10/28~11/3 Manager OOO             │",
             "│                                      ││                                      │",
@@ -5240,7 +5250,7 @@ fn week_view_with_the_side_menu_hides_unchecked_calendars() {
     assert_eq!(
         text_rows(draw_app(&mut app, 121, 23).backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭────────────────────╮╭─ 10/12（一） ──────────────────────────────────╮╭─ 10/13（二） ─────────────────────────────────╮",
             "│ 日曆               ││ ◌\u{a0}14:00 Code review: Amy's PR                  ││ ◌\u{a0}15:00 Confirm alerting with SRE             │",
             "│────────────────────││                                                ││                                               │",
@@ -5269,7 +5279,7 @@ fn week_view_with_the_side_menu_hides_unchecked_calendars() {
     assert_eq!(
         text_rows(draw_app(&mut app, 121, 23).backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭────────────────────╮╭─ 10/12（一） ──────────────────────────────────╮╭─ 10/13（二） ─────────────────────────────────╮",
             "│ 日曆               ││ ◌\u{a0}14:00 Code review: Amy's PR                  ││ ◌\u{a0}15:00 Confirm alerting with SRE             │",
             "│────────────────────││                                                ││                                               │",
@@ -5309,7 +5319,7 @@ fn the_week_view_slides_a_day_at_its_edges() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Sun 10/11 ──────────────────────────╮╭─ Mon 10/12 ──────────────────────────╮",
             "│                                      ││ ◌\u{a0}14:00 Code review: Amy's PR        │",
             "│                                      ││                                      │",
@@ -5334,7 +5344,7 @@ fn the_week_view_slides_a_day_at_its_edges() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Mon 10/12 ──────────────────────────╮╭─ Tue 10/13 ──────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5357,7 +5367,7 @@ fn the_week_view_slides_a_day_at_its_edges() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Mon 10/19 ──────────────────────────╮╭─ Tue 10/20 ──────────────────────────╮",
             "│                                      ││ ◌\u{a0}A really long title that spills ov │",
             "│                                      ││                                      │",
@@ -5389,7 +5399,7 @@ fn week_view_has_a_small_calendar_in_the_8th_box() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭─ 10/28（三） ──────────────────────────────────╮╭─ 10/29（四） ──────────────────────────────────╮",
             "│ ∙ 10/28~11/3 Manager OOO                       ││ ∙ 10/28~11/3 Manager OOO                       │",
             "│                                                ││                                                │",
@@ -5442,7 +5452,7 @@ fn week_view_has_a_small_calendar_in_the_8th_box() {
     assert_eq!(
         text_rows(draw_app(&mut app, 100, 30).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Wed 10/28 ────────────────────────────────────╮╭─ Thu 10/29 ────────────────────────────────────╮",
             "│ ∙ 10/28~11/3 Manager OOO                       ││ ∙ 10/28~11/3 Manager OOO                       │",
             "│                                                ││                                                │",
@@ -5494,7 +5504,7 @@ fn week_view_items_scroll_in_their_box_while_chosen() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭─ 10/12（一） ────────────────────────╮╭─ 10/13（二） ────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5530,7 +5540,7 @@ fn week_view_items_scroll_in_their_box_while_chosen() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 21).backend().buffer()),
         [
-            "   1 月曆   2 大月曆   3 任務 ┃ 4 週",
+            "   1 月曆   2 大月曆   3 任務 ┃ 4 週   5 當天",
             "╭─ 10/12（一） ────────────────────────╮╭─ 10/13（二） ────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5569,7 +5579,7 @@ fn month_view_items_can_be_chosen_in_their_cell() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/16（五） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -5614,7 +5624,7 @@ fn month_view_items_can_be_chosen_in_their_cell() {
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
-            "   1 月曆 ┃ 2 大月曆   3 任務   4 週",
+            "   1 月曆 ┃ 2 大月曆   3 任務   4 週   5 當天",
             "╭────────────────────────────── 2026/10/16（五） ──────────────────────────────╮",
             "│  週   日         一         二         三        四        五        六      │",
             "├─────┬──────────┬──────────┬──────────┬─────────┬─────────┬─────────┬─────────┤",
@@ -5685,7 +5695,7 @@ fn while_items_are_chosen_no_box_says_enter_shows_all() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 17).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Mon 10/12 ──────────────────────────╮╭─ Tue 10/13 ──────────────────────────╮",
             "│ ◌\u{a0}14:00 Code review: Amy's PR        ││ ◌\u{a0}15:00 Confirm alerting with SRE    │",
             "│                                      ││                                      │",
@@ -5725,7 +5735,7 @@ fn the_agenda_shows_the_owner_and_the_body_mark_after_a_title() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 18).backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda             Thu Oct 8, 2026 │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
@@ -5755,7 +5765,7 @@ fn the_week_view_shows_the_owner_and_the_body_mark_after_a_title() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 25).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Sun 10/11 ──────────────────────────╮╭─ Mon 10/12 ──────────────────────────╮",
             "│                                      ││                                      │",
             "│                                      ││                                      │",
@@ -5793,7 +5803,7 @@ fn the_tasks_page_shows_the_owner_and_the_body_mark_after_a_title() {
     assert_eq!(
         text_rows(draw_app(&mut app, 70, 22).backend().buffer()),
         [
-            "   1 calendar   2 month ┃ 3 tasks   4 week",
+            "   1 calendar   2 month ┃ 3 tasks   4 week   5 day",
             "╭────────────────────────────────────────────────────────────────────╮",
             "│ Tasks                                                              │",
             "│────────────────────────────────────────────────────────────────────│",
@@ -6020,7 +6030,7 @@ fn the_week_view_writes_each_calendars_short_name_before_its_items() {
     assert_eq!(
         text_rows(draw_app(&mut app, 100, 29).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Mon 10/12 ────────────────────────────────────╮╭─ Tue 10/13 ────────────────────────────────────╮",
             "│ ◌\u{a0}API      🚧 Build the refund API »           ││ ◌\u{a0}API Write the release notes                  │",
             "│ ◌\u{a0}Website- Pick the fonts                      ││ ◌\u{a0}Me  Renew the passport                       │",
@@ -6061,7 +6071,7 @@ fn the_agenda_writes_each_calendars_short_name_after_the_date() {
     assert_eq!(
         text_rows(draw_app(&mut app, 96, 18).backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────────────────╮╭────────────────────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                            Mon Oct 12, 2026 │",
             "│──────────┼─────────────────────────────││────────────────────────────────────────────────────│",
@@ -6140,7 +6150,7 @@ fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 24).backend().buffer()),
         [
-            " ┃ 1 calendar   2 month   3 tasks   4 week",
+            " ┃ 1 calendar   2 month   3 tasks   4 week   5 day",
             "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda            Sat Oct 17, 2026 │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
@@ -6177,7 +6187,7 @@ fn the_month_grid_lists_a_days_numbered_items_first_with_their_number() {
     assert_eq!(
         text_rows(draw_app(&mut app, 100, 31).backend().buffer()),
         [
-            "   1 calendar ┃ 2 month   3 tasks   4 week",
+            "   1 calendar ┃ 2 month   3 tasks   4 week   5 day",
             "╭──────────────────────────────────────── Sat Oct 17, 2026 ────────────────────────────────────────╮",
             "│  Wk   Su            Mo            Tu           We           Th           Fr           Sa         │",
             "├─────┬─────────────┬─────────────┬────────────┬────────────┬────────────┬────────────┬────────────┤",
@@ -6220,7 +6230,7 @@ fn the_week_view_lists_a_days_numbered_items_first_with_their_number() {
     assert_eq!(
         text_rows(draw_app(&mut app, 80, 41).backend().buffer()),
         [
-            "   1 calendar   2 month   3 tasks ┃ 4 week",
+            "   1 calendar   2 month   3 tasks ┃ 4 week   5 day",
             "╭─ Sat 10/17 today ────────────────────╮╭─ Sun 10/18 ──────────────────────────╮",
             "│ ◌\u{a0}1 🚧 Write the report              ││                                      │",
             "│ ◌\u{a0}2 14:00 Ship the fix               ││                                      │",
@@ -6426,4 +6436,56 @@ fn the_editors_row_that_has_the_keyboard_is_lit_and_holds_the_cursor() {
         row(&app),
         Some(EditorRow::Part(Part::Field { index: 1, .. }))
     ));
+}
+
+#[test]
+fn the_day_page_lists_the_days_items_on_the_left_and_the_notes_on_the_right() {
+    // 80 × 10, day page: the main view (y 1-8) splits in two 40-cell halves. The left one is the day popup's
+    // box filling its half: the date between ‹ › on the top border (「未完成 1 / 已完成 1」 does not fit
+    // beside it in 38 cells, so it is left out), a blank cell in from the border, no blank rows, the
+    // grouping switch on the bottom border. The right one is the notes box, titled 「筆記」
+    let text = "- [ ] Buy groceries @2026-10-17 17:30\n- Farmers market @2026-10-17 10:00\n\
+                    - [x] Clean the garage @2026-10-17\n";
+    let mut app = App::new(
+        Lang::ZhTw,
+        date(2026, 10, 17),
+        crate::tasks::parse(text).items,
+    );
+    app.view = View::Day;
+    app.focus = Focus::Day;
+    let terminal = draw_app(&mut app, 80, 10);
+    let buffer = terminal.backend().buffer();
+    assert_eq!(
+        area_rows(buffer, Rect::new(0, 1, 80, 8)),
+        [
+            "╭ ‹ 2026/10/17（六） › ────────────────╮╭ 筆記 ────────────────────────────────╮",
+            "│  ∙ 10:00 Farmers market              ││                                      │",
+            "│  ✓\u{a0}Clean the garage                  ││                                      │",
+            "│  ◌\u{a0}17:30 Buy groceries               ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "│                                      ││                                      │",
+            "╰──────────────────────── ✓\u{a0}照日曆分組 ╯╰──────────────────────────────────────╯",
+        ]
+    );
+    // The bottom row: the popup's keys without 「Esc 關閉」 (nothing to close), cut at 80 cells
+    assert_eq!(
+        text_rows(buffer)[9],
+        " jk 移動 | hl 換天 | Space 打勾 | e 編輯 | v 內容 | a 新增 | r 改期 | d 刪除 | c"
+    );
+    // The list has the keyboard: its border in the focus color, the notes' in the line color; the chosen
+    // item (y 2) has the selection background from border to border
+    let theme = Theme::default();
+    assert_eq!(buffer[(0, 1)].fg, theme.focus);
+    assert_eq!(buffer[(40, 1)].fg, theme.line);
+    assert_eq!(buffer[(1, 2)].bg, theme.selection);
+    assert_eq!(buffer[(38, 2)].bg, theme.selection);
+    assert_eq!(buffer[(1, 3)].bg, Color::Reset);
+    // 100 wide: 48 cells inside the list, so the counts fit beside the date
+    let terminal = draw_app(&mut app, 100, 10);
+    let top = &text_rows(terminal.backend().buffer())[1];
+    assert!(
+        top.starts_with("╭ ‹ 2026/10/17（六） › ───── 未完成 1 / 已完成 1 ╮╭ 筆記 "),
+        "{top}"
+    );
 }

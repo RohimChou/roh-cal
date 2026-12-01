@@ -56,8 +56,8 @@ pub struct Texts {
     /// The key hints on the bottom row (`s` = side menu: hides / shows it when wide enough, otherwise opens it
     /// over the left side)
     pub hints: &'static str,
-    /// The tab bar at the top: the names of the views `1` `2` `3` `4` switch to, in that order
-    pub tabs: [&'static str; 4],
+    /// The tab bar at the top: the names of the views `1` `2` `3` `4` `5` switch to, in that order
+    pub tabs: [&'static str; 5],
     /// Calendar header: the week number column (4 cells wide)
     pub header_week: &'static str,
     /// Monday to Sunday (`[0]` is Monday), each exactly 2 cells wide: the calendar header's names (it starts
@@ -84,6 +84,11 @@ pub struct Texts {
     pub hints_tasks: &'static str,
     /// The key hints on the bottom row while layout 2's day popup is open
     pub hints_day: &'static str,
+    /// The key hints on the bottom row while the day page's list has the keyboard (the popup's, but nothing
+    /// to close)
+    pub hints_day_page: &'static str,
+    /// The title on the day page's notes box
+    pub notes_title: &'static str,
     /// The key hints on the bottom row while the keyboard is in the side menu (calendar list)
     pub hints_side: &'static str,
     /// The keys on the bottom border of the editor's `#` list
@@ -238,7 +243,7 @@ impl HelpSection {
 const EN: Texts = Texts {
     lang: Lang::En,
     hints: " hjkl[] move  Tab pane  t today  s calendars  ? help  , settings  q quit",
-    tabs: ["calendar", "month", "tasks", "week"],
+    tabs: ["calendar", "month", "tasks", "week", "day"],
     header_week: " Wk ",
     weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
     header_items: " Agenda",
@@ -251,6 +256,8 @@ const EN: Texts = Texts {
     header_tasks: " Tasks",
     hints_tasks: " jk move  hl fold  Space check  e edit  a add  o editor  s calendars  ? help  , settings  q quit",
     hints_day: " jk move  hl day  Space check  e edit  v details  a add  r reschedule  d delete  c group  Esc close",
+    hints_day_page: " jk move  hl day  Space check  e edit  v details  a add  r reschedule  d delete  c group",
+    notes_title: " Notes ",
     hints_side: " jk move  Space show / hide  Enter only this  a/A add calendar  e rename  d delete  Esc back",
     hash_list_keys: " Enter pick  Esc close ",
     editor_words: EditorWords {
@@ -366,6 +373,7 @@ const EN: Texts = Texts {
                     ("2", "month grid"),
                     ("3", "tasks page"),
                     ("4", "week"),
+                    ("5", "day + notes"),
                     ("s", "calendar list"),
                     (".", "hide done"),
                     ("Tab", "next pane"),
@@ -397,6 +405,7 @@ const EN: Texts = Texts {
                     ("2", "month grid"),
                     ("3", "tasks page"),
                     ("4", "week"),
+                    ("5", "day + notes"),
                     ("Tab / Shift+Tab", "next / previous pane"),
                     ("s", "hide / show calendars"),
                     (".", "hide / show done tasks"),
@@ -529,7 +538,7 @@ const EN: Texts = Texts {
 const ZH_TW: Texts = Texts {
     lang: Lang::ZhTw,
     hints: " hjkl[] 移動  Tab 切換  t 今天  s 日曆  ? 說明  , 設定  q 離開",
-    tabs: ["月曆", "大月曆", "任務", "週"],
+    tabs: ["月曆", "大月曆", "任務", "週", "當天"],
     header_week: " 週 ",
     weekdays: ["一", "二", "三", "四", "五", "六", "日"],
     header_items: " 重要事項",
@@ -542,6 +551,8 @@ const ZH_TW: Texts = Texts {
     header_tasks: " 任務",
     hints_tasks: " jk 移動  hl 收合  Space 打勾  e 編輯  a 新增  o 編輯器  s 日曆  ? 說明  , 設定  q 離開",
     hints_day: " jk 移動  hl 換天  Space 打勾  e 編輯  v 內容  a 新增  r 改期  d 刪除  c 分組  Esc 關閉",
+    hints_day_page: " jk 移動  hl 換天  Space 打勾  e 編輯  v 內容  a 新增  r 改期  d 刪除  c 分組",
+    notes_title: " 筆記 ",
     hints_side: " jk 移動  Space 勾選  Enter 只看這個  a/A 新增日曆  e 改名  d 刪除  Esc 回去",
     hash_list_keys: " Enter 選定  Esc 收起 ",
     editor_words: EditorWords {
@@ -657,6 +668,7 @@ const ZH_TW: Texts = Texts {
                     ("2", "大月曆"),
                     ("3", "任務頁"),
                     ("4", "週"),
+                    ("5", "當天 + 筆記"),
                     ("s", "日曆清單"),
                     (".", "隱藏做完的"),
                     ("Tab", "換框"),
@@ -688,6 +700,7 @@ const ZH_TW: Texts = Texts {
                     ("2", "大月曆"),
                     ("3", "任務頁"),
                     ("4", "週"),
+                    ("5", "當天 + 筆記"),
                     ("Tab / Shift+Tab", "換框 / 反方向換框"),
                     ("s", "收起 / 打開日曆清單"),
                     (".", "隱藏 / 顯示做完的"),
@@ -1220,6 +1233,7 @@ impl Texts {
             (Lang::En, Place::View(View::Month)) => "2 month grid",
             (Lang::En, Place::View(View::Tasks)) => "3 tasks page",
             (Lang::En, Place::View(View::Week)) => "4 week",
+            (Lang::En, Place::View(View::Day)) => "5 day",
             (Lang::En, Place::CalendarList) => "calendar list",
             (Lang::En, Place::DayPopup) => "day popup",
             (Lang::En, Place::SideRoom) => "a terminal 120+ wide",
@@ -1227,6 +1241,7 @@ impl Texts {
             (Lang::ZhTw, Place::View(View::Month)) => "2 大月曆",
             (Lang::ZhTw, Place::View(View::Tasks)) => "3 任務頁",
             (Lang::ZhTw, Place::View(View::Week)) => "4 週",
+            (Lang::ZhTw, Place::View(View::Day)) => "5 當天",
             (Lang::ZhTw, Place::CalendarList) => "日曆清單",
             (Lang::ZhTw, Place::DayPopup) => "那天的事",
             (Lang::ZhTw, Place::SideRoom) => "120 格寬以上",

@@ -36,7 +36,7 @@ pub struct SettingsPage {
 /// places is on screen)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Place {
-    /// One of the views (`1` `2` `3` `4`)
+    /// One of the views (`1` `2` `3` `4` `5`)
     View(View),
     /// The calendar list on the left, while it is on screen
     CalendarList,
@@ -370,7 +370,8 @@ impl App {
             Place::View(view) => self.view == view,
             Place::CalendarList => self.side_shown() || ui::side_overlay(self).is_some(),
             Place::SideRoom => ui::side_fits(self.screen),
-            Place::DayPopup => self.focus == Focus::Day,
+            // The day page lists the day's items the way the popup does, wherever the keyboard is
+            Place::DayPopup => self.focus == Focus::Day || self.view == View::Day,
         }
     }
 

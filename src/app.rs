@@ -125,6 +125,9 @@ pub enum View {
     /// Week view (`4`): 7 days in boxes two to a row, each day's items one per line; the 7 days slide along
     /// with the selected day
     Week,
+    /// Day page (`5`): the selected day's items on the left (the day popup's list, always open, so its keys
+    /// work there: `h` / `l` another day), notes on the right
+    Day,
 }
 
 /// How a layout was left for another one (`App::set_view`)
@@ -843,7 +846,7 @@ impl App {
                     self.choose(self.agenda_index.min(last));
                 }
             }
-            (Focus::Day, View::Planner | View::Month | View::Week) => {
+            (Focus::Day, View::Planner | View::Month | View::Week | View::Day) => {
                 self.focus = Focus::Day;
                 self.keep_day_choice();
             }
@@ -855,12 +858,13 @@ impl App {
         }
     }
 
-    /// This layout's main pane: the calendar (layouts 1, 3) or the tasks page; `Esc` and hiding the side menu
-    /// bring the keyboard back here
-    fn home_focus(&self) -> Focus {
+    /// This layout's main pane: the calendar (layouts 1, 3), the tasks page or the day page's list of the
+    /// day's items; `Esc` and hiding the side menu bring the keyboard back here
+    pub(super) fn home_focus(&self) -> Focus {
         match self.view {
             View::Planner | View::Month | View::Week => Focus::Calendar,
             View::Tasks => Focus::Tasks,
+            View::Day => Focus::Day,
         }
     }
 
@@ -1001,7 +1005,9 @@ impl App {
         match key.code {
             // While the popup or the side menu called up when narrow is open, q only closes it
             // (like the help page) and does not quit
-            KeyCode::Char('q') if self.focus == Focus::Day => self.focus = Focus::Calendar,
+            KeyCode::Char('q') if self.focus == Focus::Day && self.view != View::Day => {
+                self.focus = Focus::Calendar;
+            }
             KeyCode::Char('q') if ui::side_overlay(self).is_some() => self.put_side_away(),
             KeyCode::Char('q') => self.should_quit = true,
             // In raw mode Ctrl+C does not send SIGINT to end the program, so handle it here
@@ -1012,8 +1018,10 @@ impl App {
             KeyCode::Esc if ui::side_overlay(self).is_some() => self.put_side_away(),
             // Keyboard not in the main pane (agenda, side menu): back to the main pane
             KeyCode::Esc if self.focus != self.home_focus() => self.focus = self.home_focus(),
-            // Tasks page: back to layout 1's calendar; calendar: quit
-            KeyCode::Esc if self.view == View::Tasks => self.set_view(View::Planner),
+            // Tasks page, day page: back to layout 1's calendar; calendar: quit
+            KeyCode::Esc if matches!(self.view, View::Tasks | View::Day) => {
+                self.set_view(View::Planner);
+            }
             KeyCode::Esc => self.should_quit = true,
             KeyCode::Tab => self.next_focus(),
             KeyCode::BackTab => self.previous_focus(),
@@ -1037,6 +1045,7 @@ impl App {
             KeyCode::Char('2') => self.set_view(View::Month),
             KeyCode::Char('3') => self.set_view(View::Tasks),
             KeyCode::Char('4') => self.set_view(View::Week),
+            KeyCode::Char('5') => self.set_view(View::Day),
             // 1st of the previous / next month, scrolled to the top (ignored on the tasks page: no calendar;
             // in the side menu they choose a top-level calendar instead)
             KeyCode::Char('[') if self.view != View::Tasks && self.focus != Focus::Side => {
@@ -1420,7 +1429,7 @@ impl App {
             // The side menu's right border: hold it down to drag it, double-click it for the auto width (not
             // while the day popup is open: a click outside the popup closes it)
             MouseEventKind::Down(MouseButton::Left)
-                if self.focus != Focus::Day
+                if (self.focus != Focus::Day || self.view == View::Day)
                     && ui::on_side_border(self, mouse.column, mouse.row) =>
             {
                 self.press_side_border(mouse.column, Instant::now());
@@ -1440,8 +1449,16 @@ impl App {
             {
                 self.put_side_away();
             }
+            // The day page's list of the day's items: a click in it works as in the popup, and the keyboard
+            // goes there
+            MouseEventKind::Down(MouseButton::Left) if self.on_day_page_list(mouse) => {
+                self.focus = Focus::Day;
+                self.click_day(mouse.column, mouse.row, Instant::now());
+            }
             // Layout 2's popup is open: click items in it, a click outside closes it
-            MouseEventKind::Down(MouseButton::Left) if self.focus == Focus::Day => {
+            MouseEventKind::Down(MouseButton::Left)
+                if self.focus == Focus::Day && self.view != View::Day =>
+            {
                 self.click_day(mouse.column, mouse.row, Instant::now());
             }
             // Dragging with the left button held in the popup: over its text; letting go copies it
@@ -1449,8 +1466,15 @@ impl App {
                 self.drag_day(mouse.column, mouse.row);
             }
             MouseEventKind::Up(MouseButton::Left) if self.focus == Focus::Day => self.release_day(),
-            // A right click in the popup: an item's detail box; outside it, only a side menu calendar takes it
-            MouseEventKind::Down(MouseButton::Right) if self.focus == Focus::Day => {
+            // A right click in the popup (or the day page's list): an item's detail box; outside the popup,
+            // only a side menu calendar takes it
+            MouseEventKind::Down(MouseButton::Right) if self.on_day_page_list(mouse) => {
+                self.focus = Focus::Day;
+                self.right_click_day(mouse.column, mouse.row);
+            }
+            MouseEventKind::Down(MouseButton::Right)
+                if self.focus == Focus::Day && self.view != View::Day =>
+            {
                 self.right_click_day(mouse.column, mouse.row);
             }
             // Only a click on a date or an item selects; clicks on headers, lines, or blank cells are ignored
@@ -1513,6 +1537,14 @@ impl App {
             // Anything else (other drags, move) is ignored
             _ => {}
         }
+    }
+
+    /// Whether `mouse` is on the day page's list of the day's items (its border too); the side menu called
+    /// up over it when narrow comes first
+    fn on_day_page_list(&self, mouse: MouseEvent) -> bool {
+        self.view == View::Day
+            && ui::side_overlay(self).is_none()
+            && ui::day_area(self).contains(Position::new(mouse.column, mouse.row))
     }
 
     /// The side menu's right border pressed at terminal column `column`, time `now`: starts dragging it; the
@@ -1641,6 +1673,12 @@ impl App {
                 View::Month => self.selected_week_on_row_2(),
                 View::Tasks => {}
                 View::Week => self.week_top = None,
+                // The list starts at the day's first item, unless the popup was open on it just now
+                View::Day if focus != Focus::Day => {
+                    self.day_index = 0;
+                    self.day_top = 0;
+                }
+                View::Day => {}
             },
         }
         if side {
@@ -1700,16 +1738,18 @@ impl App {
         match self.view {
             View::Planner => self.calendar_top = None,
             View::Month => self.month_top = None,
-            View::Tasks => {}
+            View::Tasks | View::Day => {}
             View::Week => self.week_top = None,
         }
     }
 
     /// `Tab`: calendar → agenda (skipped if there are no items, or in layout 2) → side menu (only if drawn)
     /// → calendar;
-    /// on the tasks page: tasks page ⇄ side menu (only if drawn); ignored while layout 2's popup is open
+    /// on the tasks page and the day page: its list ⇄ side menu (only if drawn); ignored while layout 2's
+    /// popup is open
     fn next_focus(&mut self) {
         match self.focus {
+            Focus::Day if self.view == View::Day && self.side_shown() => self.focus = Focus::Side,
             Focus::Day => {}
             Focus::Calendar => {
                 self.enter_items();
@@ -1728,13 +1768,15 @@ impl App {
 
     /// `Shift+Tab`: `Tab` backwards: calendar → side menu (only if drawn) → agenda (skipped if there are no
     /// items, or in layout 2) → calendar;
-    /// on the tasks page: tasks page ⇄ side menu (only if drawn); ignored while layout 2's popup is open
+    /// on the tasks page and the day page: its list ⇄ side menu (only if drawn); ignored while layout 2's
+    /// popup is open
     fn previous_focus(&mut self) {
         match self.focus {
+            Focus::Day if self.view == View::Day && self.side_shown() => self.focus = Focus::Side,
             Focus::Day => {}
             Focus::Calendar | Focus::Tasks if self.side_shown() => self.focus = Focus::Side,
             Focus::Calendar => self.enter_items(),
-            Focus::Side if self.view != View::Tasks => {
+            Focus::Side if !matches!(self.view, View::Tasks | View::Day) => {
                 self.enter_items();
                 if self.focus == Focus::Side {
                     self.focus = Focus::Calendar;
@@ -1822,7 +1864,7 @@ impl App {
         match self.view {
             View::Planner => self.enter_agenda(),
             View::Month | View::Week => self.enter_cells(),
-            View::Tasks => {}
+            View::Tasks | View::Day => {}
         }
     }
 
@@ -1923,14 +1965,18 @@ impl App {
     }
 
     /// Jumps to the 1st of the month `months` months later (negative = earlier), scrolled to the top;
-    /// the keyboard goes back to the calendar
+    /// the keyboard goes back to the calendar (the day page lists that day, its first item chosen)
     fn jump_month(&mut self, months: i64) {
         self.selected = self
             .selected
             .first_of_month()
             .saturating_add(months.months());
         self.scroll_to_month();
-        self.focus = Focus::Calendar;
+        if self.view == View::Day {
+            self.open_day_popup();
+        } else {
+            self.focus = Focus::Calendar;
+        }
     }
 
     /// Moves the selected day this many days later (negative = earlier)

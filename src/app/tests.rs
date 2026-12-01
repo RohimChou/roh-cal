@@ -1436,9 +1436,9 @@ fn t_and_brackets_scroll_only_the_layout_shown() {
 
 #[test]
 fn clicking_a_tab_switches_like_its_number_key() {
-    // The tab bar on the top row (80 × 24): ` ┃ 1 calendar   2 month   3 tasks   4 week`; tab 1 at x 1-13
-    // (its bar's cell, then 「 1 calendar 」), tab 2 at x 14-23, tab 3 at x 24-33, tab 4 at x 34-42; the blank
-    // before and after are no tab
+    // The tab bar on the top row (80 × 24): ` ┃ 1 calendar   2 month   3 tasks   4 week   5 day`; tab 1 at
+    // x 1-13 (its bar's cell, then 「 1 calendar 」), tab 2 at x 14-23, tab 3 at x 24-33, tab 4 at x 34-42,
+    // tab 5 at x 43-50; the blank before and after are no tab
     let mut app = app_with(ITEMS);
     app.screen = Rect::new(0, 0, 80, 24);
     let click = |app: &mut App, column| {
@@ -1456,13 +1456,15 @@ fn clicking_a_tab_switches_like_its_number_key() {
         (24, View::Tasks),
         (34, View::Week),
         (42, View::Week),
+        (43, View::Day),
+        (50, View::Day),
         (1, View::Planner),
     ] {
         click(&mut app, column);
         assert_eq!(app.view, view, "x {column}");
     }
     click(&mut app, 23);
-    for column in [0, 43] {
+    for column in [0, 51] {
         click(&mut app, column);
         assert_eq!(app.view, View::Month, "x {column}");
     }
@@ -1991,4 +1993,142 @@ fn the_intro_closes_by_itself_after_5_5_seconds() {
     app.mode = Mode::Help(Help::default());
     app.end_finished_splash(opened + Duration::from_secs(60));
     assert!(matches!(app.mode, Mode::Help(_)));
+}
+
+#[test]
+fn five_opens_the_day_page_on_the_selected_days_items() {
+    // 10/17 has b and c (b has no time, so it comes first). `5` lists them with the first one chosen (a
+    // choice left from elsewhere does not count), and the popup's keys work there: j chooses c, l shows
+    // 10/18, h back
+    let mut app = app_with(ITEMS);
+    app.day_index = 3;
+    press(&mut app, KeyCode::Char('5'));
+    assert_eq!(
+        (app.view, app.focus, app.day_index),
+        (View::Day, Focus::Day, 0)
+    );
+    press(&mut app, KeyCode::Char('j'));
+    assert_eq!(app.chosen_item().map(|item| item.title.as_str()), Some("c"));
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(
+        (app.selected, app.focus, app.day_index),
+        (date(2026, 10, 18), Focus::Day, 0)
+    );
+    press(&mut app, KeyCode::Char('h'));
+    assert_eq!(app.selected, date(2026, 10, 17));
+    // `]` `[`: the 1st of the next / previous month, the list stays (it does not go to a calendar)
+    press(&mut app, KeyCode::Char(']'));
+    assert_eq!((app.selected, app.focus), (date(2026, 11, 1), Focus::Day));
+    press(&mut app, KeyCode::Char('['));
+    assert_eq!((app.selected, app.focus), (date(2026, 10, 1), Focus::Day));
+    // `t`: today, still on the list
+    press(&mut app, KeyCode::Char('t'));
+    assert_eq!((app.selected, app.focus), (date(2026, 10, 17), Focus::Day));
+    // Esc: back to layout 1 (like the tasks page); `5` comes back to the same day
+    press(&mut app, KeyCode::Esc);
+    assert_eq!((app.view, app.focus), (View::Planner, Focus::Calendar));
+    assert!(!app.should_quit);
+    press(&mut app, KeyCode::Char('5'));
+    assert_eq!((app.view, app.focus), (View::Day, Focus::Day));
+    // q quits: there is nothing to close (in the popup it only closes it)
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.should_quit);
+}
+
+#[test]
+fn tab_on_the_day_page_goes_between_its_list_and_the_side_menu() {
+    // Wide enough for the side menu: Tab and Shift+Tab go list ⇄ side menu (no calendar or agenda to go
+    // through); Esc in the side menu comes back to the list
+    let mut app = app_with(ITEMS);
+    app.screen = Rect::new(0, 0, 130, 20);
+    press(&mut app, KeyCode::Char('5'));
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Side);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Day);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.focus, Focus::Side);
+    press(&mut app, KeyCode::BackTab);
+    assert_eq!(app.focus, Focus::Day);
+    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::Esc);
+    assert_eq!((app.view, app.focus), (View::Day, Focus::Day));
+    // Too narrow for the side menu: Tab stays on the list
+    app.screen = Rect::new(0, 0, 80, 20);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Day);
+    // The settings page lights the day popup's settings on the day page, wherever the keyboard is
+    app.screen = Rect::new(0, 0, 130, 20);
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Side);
+    assert!(app.on_screen(settings::Place::DayPopup));
+}
+
+#[test]
+fn rescheduling_on_the_day_page_borrows_layout_1s_calendar() {
+    // `r` on the chosen item: layout 1's calendar picks the new date (the day page has none); Esc cancels
+    // and comes back to the list on the same day
+    let mut app = app_with(ITEMS);
+    press(&mut app, KeyCode::Char('5'));
+    press(&mut app, KeyCode::Char('r'));
+    assert!(matches!(app.mode, Mode::Moving(_)));
+    assert_eq!((app.view, app.focus), (View::Planner, Focus::Calendar));
+    press(&mut app, KeyCode::Char('l'));
+    assert_eq!(app.selected, date(2026, 10, 18));
+    press(&mut app, KeyCode::Esc);
+    assert!(matches!(app.mode, Mode::Normal));
+    assert_eq!(
+        (app.view, app.focus, app.selected),
+        (View::Day, Focus::Day, date(2026, 10, 17))
+    );
+    // Confirming without a task file to write: not moved, back on the list on the day from before
+    press(&mut app, KeyCode::Char('r'));
+    press(&mut app, KeyCode::Char('l'));
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(
+        (app.view, app.focus, app.selected),
+        (View::Day, Focus::Day, date(2026, 10, 17))
+    );
+}
+
+#[test]
+fn the_mouse_works_on_the_day_pages_list() {
+    // 130 wide: side menu, then the list on the left half of the rest; no calendars, so no headings: the
+    // items start right under the top border
+    let mut app = app_with(ITEMS);
+    app.screen = Rect::new(0, 0, 130, 20);
+    press(&mut app, KeyCode::Char('5'));
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Side);
+    let list = ui::day_area(&app);
+    // A click on the second item: the keyboard comes to the list, the item is chosen
+    app.handle_mouse(mouse_event(
+        MouseEventKind::Down(MouseButton::Left),
+        list.x + 4,
+        list.y + 2,
+    ));
+    assert_eq!((app.focus, app.day_index), (Focus::Day, 1));
+    // A click on the side menu's 「隱藏做完的」: the keyboard goes there (the list does not close: there is
+    // nothing to close)
+    let hide_done = (1..20)
+        .find(|&row| ui::click_at(&app, 4, row) == Some(ui::Click::HideDone))
+        .expect("the side menu's 隱藏做完的 row");
+    app.handle_mouse(mouse_event(
+        MouseEventKind::Down(MouseButton::Left),
+        4,
+        hide_done,
+    ));
+    assert_eq!((app.view, app.focus), (View::Day, Focus::Side));
+    // A right click on the first item: chosen, its detail box opens
+    app.handle_mouse(mouse_event(
+        MouseEventKind::Down(MouseButton::Right),
+        list.x + 4,
+        list.y + 1,
+    ));
+    assert_eq!((app.focus, app.day_index), (Focus::Day, 0));
+    assert!(matches!(app.mode, Mode::Detail(_)));
+    // The wheel moves the choice in the list (the keyboard is there)
+    press(&mut app, KeyCode::Esc);
+    app.handle_mouse(mouse_event(MouseEventKind::ScrollDown, 0, 0));
+    assert_eq!(app.day_index, 1);
 }

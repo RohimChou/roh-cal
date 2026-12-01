@@ -45,8 +45,8 @@ fn short_page_puts_two_columns_in_the_middle_of_the_screen() {
     // column starts at the left column's widest line + 1; the top border says where the keyboard is
     let (area, rows, buffer) = draw(Lang::ZhTw, 70, 23, Help::default());
     // When centering does not divide evenly, the extra cell goes on the left (ratatui's `Flex::Center`):
-    // (70 − 56) / 2 = 7, (23 − 17) / 2 = 3
-    assert_eq!(area, Rect::new(7, 3, 56, 17));
+    // (70 − 56) / 2 = 7, (23 − 18) / 2 = 2.5 → 3
+    assert_eq!(area, Rect::new(7, 3, 56, 18));
     assert_eq!(
         rows,
         [
@@ -57,7 +57,8 @@ fn short_page_puts_two_columns_in_the_middle_of_the_screen() {
             "│    [ / ]   上個月 / 下個月     2       大月曆        │",
             "│    t       今天                3       任務頁        │",
             "│    Enter   那天的事            4       週            │",
-            "│    a       在那天新增          s       日曆清單      │",
+            "│    a       在那天新增          5       當天 + 筆記   │",
+            "│                                s       日曆清單      │",
             "│                                .       隱藏做完的    │",
             "│                                Tab     換框          │",
             "│                                                      │",
@@ -87,8 +88,8 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
     // Expected boxes computed by the same separate Python script: the tasks page, the calendar list, the
     // agenda (the day popup shares the agenda's keys)
     let (area, rows, _) = draw_in(Focus::Tasks, Lang::ZhTw, 70, 23, Help::default());
-    // (23 − 17) / 2 = 3
-    assert_eq!(area, Rect::new(5, 3, 60, 17));
+    // (23 − 18) / 2 = 2.5 → 3
+    assert_eq!(area, Rect::new(5, 3, 60, 18));
     assert_eq!(
         rows,
         [
@@ -99,14 +100,15 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    gg / G   第一件 / 最後一件     2        大月曆        │",
             "│    l / h    展開 / 收起           3        任務頁        │",
             "│    Space    打勾                  4        週            │",
-            "│    /        進行中                s        日曆清單      │",
-            "│    e        編輯                  .        隱藏做完的    │",
-            "│    v        內容                  Tab      換框          │",
-            "│    a / A    新增 / 新增子任務                            │",
-            "│    r        改期                系統                     │",
-            "│    d        刪除                  ?        說明          │",
-            "│    u        復原                  ,        設定          │",
-            "│    o        編輯器                q        離開          │",
+            "│    /        進行中                5        當天 + 筆記   │",
+            "│    e        編輯                  s        日曆清單      │",
+            "│    v        內容                  .        隱藏做完的    │",
+            "│    a / A    新增 / 新增子任務     Tab      換框          │",
+            "│    r        改期                                         │",
+            "│    d        刪除                系統                     │",
+            "│    u        復原                  ?        說明          │",
+            "│    o        編輯器                ,        設定          │",
+            "│                                   q        離開          │",
             "│                                                          │",
             "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ────────────────╯",
         ]
@@ -122,12 +124,13 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    gg / G   第一個 / 最後一個     2        大月曆        │",
             "│    [ / ]    上 / 下一個最外層     3        任務頁        │",
             "│    Space    勾選                  4        週            │",
-            "│    Enter    只看這個 / 還原       s        日曆清單      │",
-            "│    a / A    新增 / 新增子日曆     .        隱藏做完的    │",
-            "│    e        改名                  Tab      換框          │",
-            "│    d        刪除                                         │",
-            "│    L / H    往內 / 往外一層     系統                     │",
-            "│    z        封存 / 取消封存       ?        說明          │",
+            "│    Enter    只看這個 / 還原       5        當天 + 筆記   │",
+            "│    a / A    新增 / 新增子日曆     s        日曆清單      │",
+            "│    e        改名                  .        隱藏做完的    │",
+            "│    d        刪除                  Tab      換框          │",
+            "│    L / H    往內 / 往外一層                              │",
+            "│    z        封存 / 取消封存     系統                     │",
+            "│                                   ?        說明          │",
             "│                                   ,        設定          │",
             "│                                   q        離開          │",
             "│                                                          │",
@@ -145,12 +148,13 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    Space   打勾                  2       大月曆        │",
             "│    /       進行中                3       任務頁        │",
             "│    e       編輯                  4       週            │",
-            "│    v       內容                  s       日曆清單      │",
-            "│    a / A   新增 / 新增子任務     .       隱藏做完的    │",
-            "│    r       改期                  Tab     換框          │",
-            "│    K / J   順序：往前 / 往後                           │",
-            "│    d       刪除                系統                    │",
-            "│    u       復原                  ?       說明          │",
+            "│    v       內容                  5       當天 + 筆記   │",
+            "│    a / A   新增 / 新增子任務     s       日曆清單      │",
+            "│    r       改期                  .       隱藏做完的    │",
+            "│    K / J   順序：往前 / 往後     Tab     換框          │",
+            "│    d       刪除                                        │",
+            "│    u       復原                系統                    │",
+            "│                                  ?       說明          │",
             "│                                  ,       設定          │",
             "│                                  q       離開          │",
             "│                                                        │",
@@ -175,7 +179,7 @@ fn a_narrow_screen_stacks_the_columns() {
     // 44 cells cannot fit two columns (left 27 + 1 + right 23 + border 2 = 53): the right column goes below
     // the left one, with a blank line between
     let (area, rows, _) = draw(Lang::ZhTw, 44, 30, Help::default());
-    assert_eq!(area, Rect::new(0, 3, 44, 24));
+    assert_eq!(area, Rect::new(0, 3, 44, 25));
     assert_eq!(
         rows,
         [
@@ -193,6 +197,7 @@ fn a_narrow_screen_stacks_the_columns() {
             "│    2       大月曆                        │",
             "│    3       任務頁                        │",
             "│    4       週                            │",
+            "│    5       當天 + 筆記                   │",
             "│    s       日曆清單                      │",
             "│    .       隱藏做完的                    │",
             "│    Tab     換框                          │",
@@ -228,7 +233,7 @@ fn files_are_listed_on_top_of_the_keys() {
         Some("/nonexistent/roh-cal/config.toml"),
     );
     let (area, rows, buffer) = draw_app(app, 70, 25, Help::default());
-    assert_eq!(area, Rect::new(7, 1, 56, 23));
+    assert_eq!(area, Rect::new(7, 1, 56, 24));
     assert_eq!(
         rows,
         [
@@ -245,7 +250,8 @@ fn files_are_listed_on_top_of_the_keys() {
             "│    [ / ]   上個月 / 下個月     2       大月曆        │",
             "│    t       今天                3       任務頁        │",
             "│    Enter   那天的事            4       週            │",
-            "│    a       在那天新增          s       日曆清單      │",
+            "│    a       在那天新增          5       當天 + 筆記   │",
+            "│                                s       日曆清單      │",
             "│                                .       隱藏做完的    │",
             "│                                Tab     換框          │",
             "│                                                      │",
@@ -293,7 +299,8 @@ fn a_part_of_a_path_wider_than_the_keys_widens_the_box_just_enough() {
         None,
     );
     let (area, rows, _) = draw_app(app, 52, 30, Help::default());
-    assert_eq!(area, Rect::new(2, 1, 48, 29));
+    // 30 rows tall: the whole screen
+    assert_eq!(area, Rect::new(2, 0, 48, 30));
     assert_eq!(
         rows[..8],
         [

@@ -27,17 +27,27 @@ pub struct Moving {
 
 impl App {
     /// `r`: starts moving the item chosen in the agenda (or tasks page). The keyboard moves to the calendar,
-    /// and the selected day stays on the item's day; the tasks page borrows layout 1's calendar
+    /// and the selected day stays on the item's day; the tasks page and the day page borrow layout 1's
+    /// calendar
     pub(super) fn start_moving(&mut self) {
         let Some(item) = self.chosen_item().cloned() else {
             return;
         };
         let back = (self.view, self.focus);
-        // The tasks page has no calendar: borrow layout 1's, starting at the item's day (or today if undated)
-        if self.view == View::Tasks {
-            self.view = View::Planner;
-            self.selected = item.date.unwrap_or(self.today);
-            self.scroll_to_month();
+        match self.view {
+            // The tasks page has no calendar: borrow layout 1's, starting at the item's day (or today if
+            // undated)
+            View::Tasks => {
+                self.view = View::Planner;
+                self.selected = item.date.unwrap_or(self.today);
+                self.scroll_to_month();
+            }
+            // Neither has the day page: borrow layout 1's, starting at the day listed (like the popup)
+            View::Day => {
+                self.view = View::Planner;
+                self.scroll_to_month();
+            }
+            View::Planner | View::Month | View::Week => {}
         }
         self.mode = Mode::Moving(Moving {
             item,
@@ -155,12 +165,13 @@ impl App {
                 self.focus = Focus::Calendar;
             }
         }
-        // Layout 2's popup: open on the new day with the moved item chosen; if the move failed, close it
+        // Layout 2's popup: open on the new day with the moved item chosen; if the move failed, close it (the
+        // day page keeps its list)
         if back.1 == Focus::Day {
             if moved {
                 self.choose_day_line(item.line);
             } else {
-                self.focus = Focus::Calendar;
+                self.focus = self.home_focus();
             }
         }
     }

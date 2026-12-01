@@ -38,7 +38,7 @@ Sunday, the default);
 HIDDEN = indexes of the unchecked calendars in the side menu, comma-separated (e.g. `1,3`); their items
 are not shown (not given = the archived calendars, unchecked at start); COLLAPSED = calendars collapsed on the tasks page, comma-separated paths (e.g.
 `Recurring,Personal > Moving`); LAYOUT = 2 is layout 2, 3 is the tasks page, 4 the week view
-The top row is always the tab bar (the views `1` `2` `3` `4`, the one LAYOUT draws lit); HEIGHT counts it.
+The top row is always the tab bar (the views `1` `2` `3` `4` `5`, the one LAYOUT draws lit); HEIGHT counts it.
 Today is always 2026-10-17.
 """
 import calendar
@@ -152,9 +152,9 @@ def cut(s, n):
 
 
 def tab_row(lang, w, shown):
-    """The tab bar on the top row: 「 ┃ 1 calendar   2 month   3 tasks   4 week」 with view `shown` (1-4) lit.
+    """The tab bar on the top row: 「 ┃ 1 calendar   2 month   3 tasks   4 week   5 day」 with view `shown` (1-5) lit.
     Every tab is a cell for the bar (┃ on the shown one, else blank) and then 「 N name 」"""
-    names = {"en": ["calendar", "month", "tasks", "week"], "zh": ["月曆", "大月曆", "任務", "週"]}[lang]
+    names = {"en": ["calendar", "month", "tasks", "week", "day"], "zh": ["月曆", "大月曆", "任務", "週", "當天"]}[lang]
     row = " " + "".join(("┃" if n == shown else " ") + f" {n} {name} " for n, name in enumerate(names, 1))
     return ljust(cut(row, w), w)
 

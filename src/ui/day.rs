@@ -3,7 +3,7 @@
 //! its dates: the top border already says which day; a title too long for the box wraps onto the next
 //! lines, under the title), with the selected day on the top border and some blank space inside the border
 //! when there is room. A subtask sits under its parent, 2 cells further in; a parent not on that day is
-//! listed too, gray and without a check box
+//! listed too, gray and without a check box. The day page (`5`) draws the same box as its left pane
 
 use super::{
     calendar_path, calendar_tag, check_box, clear_with_ring, item_marker,
@@ -12,7 +12,7 @@ use super::{
     render_scrollbar,
     tasks::wrap,
 };
-use crate::app::{App, DayEntry, TextSpot};
+use crate::app::{App, DayEntry, Focus, TextSpot, View};
 use crate::tasks::Item;
 use crate::theme::Theme;
 use ratatui::{
@@ -435,8 +435,22 @@ fn heights(pieces: &[Piece]) -> Vec<usize> {
 
 /// The popup's area (see `area`) and where the items go inside it: the border taken off, and the padding
 /// too, each way only when the box still fits on the month grid with it (too many lines to fit = no rows of
-/// padding, so as many lines as possible show)
+/// padding, so as many lines as possible show). On the day page the box is its whole pane (`main`), with a
+/// blank cell left and right of the items and no blank rows
 fn layout(app: &App, main: Rect) -> (Rect, Rect) {
+    if app.view == View::Day {
+        let horizontal = if main.width >= NARROW {
+            PADDING.horizontal
+        } else {
+            0
+        };
+        return (
+            main,
+            Block::bordered()
+                .inner(main)
+                .inner(Margin::new(horizontal, 0)),
+        );
+    }
     let grouped = app.settings.day_popup.by_calendar;
     // The widest line: the calendar column, indent, dates, time and title; a parent not on the day; or the
     // heading of a calendar it is in
@@ -565,11 +579,24 @@ pub fn render(frame: &mut Frame, main: Rect, app: &mut App) {
     let to_u16 = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
     let selection = app.day_selection();
     let (date, counts) = top_titles(app);
+    let date_width = date.width();
+    // The popup always has the keyboard; the day page's list only while it is not in the notes or the side
+    // menu
+    let border = if app.focus == Focus::Day {
+        theme.focus
+    } else {
+        theme.line
+    };
     let mut block = Block::bordered()
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(theme.focus))
+        .border_style(Style::new().fg(border))
         .title_top(date);
-    if let Some(counts) = counts {
+    // The day page's pane has a fixed width: the counts only when they fit beside the date, with at least one
+    // line cell between (the popup is always made wide enough for both)
+    let room = usize::from(area.width.saturating_sub(2));
+    if let Some(counts) = counts
+        && (app.view != View::Day || date_width + counts.width() < room)
+    {
         block = block.title_top(counts);
     }
     let switch = switch_line(app);
