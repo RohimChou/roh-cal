@@ -4808,8 +4808,8 @@ fn the_day_popup_lists_items_under_their_calendars_as_a_tree() {
 fn the_day_popup_lists_subtasks_under_their_parent() {
     // 10/17: 「Plan the trip」 has no date, its subtask 「Book flights」 and that one's 「Compare prices」 are
     // on the day; the task 「Fly out」 (07:40) comes before Book flights (09:00) by time, but the family stays
-    // together, in the place of its first item (Compare prices, no time). Widest line: 「      ◌ 09:00 Book
-    // flights」 25 + border 2 + a blank cell 1 + padding 2 = 30; the top border needs more: 42 (as in
+    // together, in the place of its first item (Compare prices, no time). Widest line: 「    ◌ 09:00 Book
+    // flights」 23 + border 2 + a blank cell 1 + padding 2 = 28; the top border needs more: 42 (as in
     // `the_day_popup_lists_items_under_their_outermost_calendar`). Expected rows from a separate Python
     // count of the indents
     let text = "# Trip\n- [ ] Plan the trip\n  - [ ] Book flights @2026-10-17 09:00\n\
@@ -4821,7 +4821,7 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
     let buffer = terminal.backend().buffer();
     let area = day_area(&app);
     // Grouped by calendar: the parent not on the day where a check box would be, gray, with no box of its
-    // own; each level 2 cells further in. The first item (Book flights) is chosen
+    // own; its subtasks right under it, not further in. The first item (Book flights) is chosen
     assert_eq!(
         area_rows(buffer, area),
         [
@@ -4829,8 +4829,8 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
             "│                                        │",
             "│  Trip                                  │",
             "│    Plan the trip                       │",
-            "│      ◌\u{a0}09:00 Book flights              │",
-            "│        ◌\u{a0}Compare prices                │",
+            "│    ◌\u{a0}09:00 Book flights                │",
+            "│    ◌\u{a0}Compare prices                    │",
             "│    ◌\u{a0}07:40 Fly out                     │",
             "│                                        │",
             "╰───────────────────────── ✓\u{a0}By calendar ╯",
@@ -4848,9 +4848,9 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
         .map(|item| item.title.as_str())
         .collect();
     assert_eq!(titles, ["Book flights", "Compare prices", "Fly out"]);
-    // Not grouped: the same tree after the calendar column, the calendar written once for each family, on
-    // its top line (the parent's, its title where a check box would be); its subtasks leave the column
-    // blank. The chosen one's path on the bottom border
+    // Not grouped: the same after the calendar column, the calendar written once for each family, on its top
+    // line (the parent's, its title where a check box would be); its subtasks leave the column blank. The
+    // chosen one's path on the bottom border
     app.settings.day_popup.by_calendar = false;
     let terminal = draw_app(&mut app, 80, 25);
     assert_eq!(
@@ -4859,8 +4859,8 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
             "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
             "│  Trip Plan the trip                    │",
-            "│         ◌\u{a0}09:00 Book flights           │",
-            "│           ◌\u{a0}Compare prices             │",
+            "│       ◌\u{a0}09:00 Book flights             │",
+            "│       ◌\u{a0}Compare prices                 │",
             "│  Trip ◌\u{a0}07:40 Fly out                  │",
             "│                                        │",
             "╰ Trip ─────────────────── ◌\u{a0}By calendar ╯",
@@ -4883,7 +4883,7 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
     assert!(rows[1].starts_with("│  Trip "), "{rows:#?}");
     assert!(rows[2].starts_with("│    Plan the trip "), "{rows:#?}");
     assert!(
-        rows[3].starts_with("│      ◌\u{a0}09:00 Book flights "),
+        rows[3].starts_with("│    ◌\u{a0}09:00 Book flights "),
         "{rows:#?}"
     );
 }

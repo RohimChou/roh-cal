@@ -3,6 +3,7 @@ All notable changes to roh-cal are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 ### Added
+- Day popup and day page: a subtask starts right under its parent instead of 2 cells further in
 - Day popup and day page, not grouped by calendar: a parent and its subtasks write their calendar once, on the parent's line (a gray parent not on that day too), and the subtasks leave that column blank
 - Day popup and day page: while a subtask is chosen, its gray parents above it (not on that day) get a fainter background, so they read as one block with it
 - Day page (`5`, and a 5th tab): the selected day's items on the left, listed as in the day popup and with its keys (`h` `l` another day), next to your notes on the right: free text in `notes.md` next to the task file, saved by itself a second after you stop typing (and when you leave the notes or quit), read back in when saved elsewhere; click to put the cursor there, the wheel scrolls them; drag the line between the list and the notes to change their widths (`[day_page] list_percent`, also on the settings page; double-click it for half and half)

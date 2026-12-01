@@ -315,15 +315,15 @@ fn calendar_names(item: &Item) -> Vec<&str> {
         .collect()
 }
 
-/// How far in an item's line starts (after the calendar column, if any): 2 cells per level it is under
-/// another item (a subtask under its parent). Grouped by calendar (`[day_popup] by_calendar`): 2 more for
-/// each calendar it is in, under the last one's heading
+/// How far in an item's line starts (after the calendar column, if any): a subtask starts where its parent
+/// does, right under it (the family's calendar on its top line and the background of a chosen one's
+/// parents hold it together). Grouped by calendar (`[day_popup] by_calendar`): 2 cells for each calendar it
+/// is in, under the last one's heading
 fn indent(item: &Item, app: &App) -> usize {
-    let levels = 2 * item.depth;
     if !app.settings.day_popup.by_calendar {
-        return levels;
+        return 0;
     }
-    levels + 2 * calendar_names(item).len()
+    2 * calendar_names(item).len()
 }
 
 /// A parent not on the day (`DayEntry::on_day` is false), over its subtasks: its calendar in the calendar
