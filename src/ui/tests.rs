@@ -6561,3 +6561,71 @@ fn the_day_pages_list_takes_its_share_of_the_width() {
     let row = top(&mut app);
     assert_eq!(row.chars().position(|c| c == '╮'), Some(25));
 }
+
+#[test]
+fn the_day_popup_lights_the_chosen_subtasks_gray_parents_too() {
+    // Same day as `the_day_popup_lists_subtasks_under_their_parent`: 「Plan the trip」 (no date) is gray over
+    // its subtasks on the day. While one of them is chosen, its gray parent's row gets the fainter
+    // `cell_background` from border to border, so they read as one block; the calendar's heading does not
+    let text = "# Trip\n- [ ] Plan the trip\n  - [ ] Book flights @2026-10-17 09:00\n\
+                \x20   - [ ] Compare prices @2026-10-17\n- [ ] Fly out @2026-10-17 07:40\n";
+    let mut app = month_app(Lang::En, date(2026, 10, 17), text);
+    app.screen = Rect::new(0, 0, 80, 25);
+    app.focus = Focus::Day;
+    let theme = Theme::default();
+    let faint = theme.cell_background();
+    // Rows inside the box: y + 2 the heading 「Trip」, y + 3 「Plan the trip」, y + 4 Book flights, y + 5
+    // Compare prices, y + 6 Fly out
+    let backgrounds = |app: &mut App| {
+        let terminal = draw_app(app, 80, 25);
+        let buffer = terminal.backend().buffer().clone();
+        let area = day_area(app);
+        (2..7)
+            .map(|dy| {
+                let left = buffer[(area.x + 1, area.y + dy)].bg;
+                let right = buffer[(area.right() - 2, area.y + dy)].bg;
+                assert_eq!(
+                    left, right,
+                    "row {dy}: one background from border to border"
+                );
+                left
+            })
+            .collect::<Vec<_>>()
+    };
+    // Book flights chosen: its parent faint, itself the selection color
+    assert_eq!(
+        backgrounds(&mut app),
+        [
+            Color::Reset,
+            faint,
+            theme.selection,
+            Color::Reset,
+            Color::Reset
+        ]
+    );
+    // Compare prices chosen: its gray grandparent faint; Book flights, its parent, is an item of the day
+    // itself (white, with a check box), so it stays as it is
+    app.day_index = 1;
+    assert_eq!(
+        backgrounds(&mut app),
+        [
+            Color::Reset,
+            faint,
+            Color::Reset,
+            theme.selection,
+            Color::Reset
+        ]
+    );
+    // Fly out (no parent) chosen: no faint row
+    app.day_index = 2;
+    assert_eq!(
+        backgrounds(&mut app),
+        [
+            Color::Reset,
+            Color::Reset,
+            Color::Reset,
+            Color::Reset,
+            theme.selection
+        ]
+    );
+}

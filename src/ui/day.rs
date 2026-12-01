@@ -361,11 +361,12 @@ fn heading_line(name: &str, depth: usize, app: &App) -> Line<'static> {
 
 /// One piece of the popup's lines: one item's (`item` = its index in `App::day_items`; `cells` = where each
 /// line shows which title characters), or a heading: a calendar's, or a parent not on the day (`item` =
-/// `None`, no `cells`)
+/// `None`, no `cells`; a parent's `parent` = its line in the task file)
 struct Piece {
     item: Option<usize>,
     lines: Vec<Line<'static>>,
     cells: Vec<Vec<TitleCell>>,
+    parent: Option<usize>,
 }
 
 /// The popup's lines at `width` cells, top to bottom: the rows in `App::day_entries` order (the parents not on
@@ -383,6 +384,7 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
                 Style::new().fg(app.theme.muted),
             )],
             cells: Vec::new(),
+            parent: None,
         }];
     }
     let column = tag_column(app);
@@ -405,6 +407,7 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
                     item: None,
                     lines: vec![heading_line(name, depth, app)],
                     cells: Vec::new(),
+                    parent: None,
                 });
             }
             listed = names;
@@ -414,6 +417,7 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
                 item: None,
                 lines: parent_lines(item, app, width, column),
                 cells: Vec::new(),
+                parent: Some(item.line),
             });
             continue;
         }
@@ -422,6 +426,7 @@ fn pieces(app: &App, width: u16) -> Vec<Piece> {
             item: Some(index),
             lines,
             cells,
+            parent: None,
         });
         index += 1;
     }
@@ -625,8 +630,24 @@ pub fn render(frame: &mut Frame, main: Rect, app: &mut App) {
             Rect::new(area.x + 1, area.bottom().saturating_sub(1), width, 1),
         );
     }
+    // The chosen item's parents (their lines in the task file): the ones not on the day, gray pieces of their
+    // own, get a fainter background, so they read as one block with it
+    let chosen_parents: Vec<usize> = app
+        .day_items()
+        .get(app.day_index)
+        .map(|item| {
+            std::iter::successors(item.parent, |&index| {
+                app.items.get(index).and_then(|above| above.parent)
+            })
+            .filter_map(|index| app.items.get(index).map(|above| above.line))
+            .collect()
+        })
+        .unwrap_or_default();
     for (piece, start) in pieces.iter().zip(&starts) {
         let chosen = piece.item == Some(app.day_index);
+        let parent_of_chosen = piece
+            .parent
+            .is_some_and(|line| chosen_parents.contains(&line));
         for (part, line) in piece.lines.iter().enumerate() {
             // Above the top of the box: skip; below its bottom: done
             let Some(offset) = (start + part).checked_sub(app.day_top) else {
@@ -645,16 +666,21 @@ pub fn render(frame: &mut Frame, main: Rect, app: &mut App) {
                 ..inner
             };
             frame.render_widget(line, row);
-            // The chosen item: the selection background from border to border (as in layout 1's agenda)
+            // The chosen item: the selection background from border to border (as in layout 1's agenda); its
+            // parents above it the fainter one
+            let bar = Rect {
+                x: area.x + 1,
+                width: area.width.saturating_sub(2),
+                ..row
+            };
             if chosen {
-                let bar = Rect {
-                    x: area.x + 1,
-                    width: area.width.saturating_sub(2),
-                    ..row
-                };
                 frame
                     .buffer_mut()
                     .set_style(bar, Style::new().bg(theme.selection));
+            } else if parent_of_chosen {
+                frame
+                    .buffer_mut()
+                    .set_style(bar, Style::new().bg(theme.cell_background()));
             }
             // Title characters dragged over with the mouse: their own background, in the normal text color (a
             // priority's red would be hard to read on it)
