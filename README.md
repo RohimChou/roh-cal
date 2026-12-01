@@ -6,7 +6,9 @@ A simple, keyboard-driven terminal calendar for plain-text tasks.
 -->
 [![License: MIT](https://img.shields.io/github/license/RohimChou/roh-cal)](LICENSE)
 ![Platform: macOS | Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
+<!-- After publishing to crates.io:
 [![crates.io](https://img.shields.io/crates/v/roh-cal)](https://crates.io/crates/roh-cal)
+-->
 
 <!-- Demo GIF: record it with `vhs docs/demo.tape` (see the comments in that file), then uncomment:
 ![roh-cal: calendar, month grid and tasks page](docs/demo.gif)
@@ -31,10 +33,16 @@ Your tasks live in one Markdown file that you can edit in any editor (Obsidian i
 With Rust (stable) installed:
 
 ```sh
-cargo install --locked roh-cal
+cargo install --locked --git https://github.com/RohimChou/roh-cal
 ```
 
-Or build the latest code from source:
+<!-- After publishing to crates.io, replace the command above with:
+```sh
+cargo install --locked roh-cal
+```
+-->
+
+Or from a local clone:
 
 ```sh
 git clone https://github.com/RohimChou/roh-cal
