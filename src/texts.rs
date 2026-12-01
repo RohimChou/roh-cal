@@ -1265,6 +1265,8 @@ impl Texts {
             (Lang::ZhTw, Row::CrossOutDone) => "做完的任務：標題畫刪除線",
             (Lang::En, Row::TabBar) => "Top row: a tab for each view",
             (Lang::ZhTw, Row::TabBar) => "最上面一列：每個版型一個分頁",
+            (Lang::En, Row::WeeklyIntro) => "Intro: on the first start of a week",
+            (Lang::ZhTw, Row::WeeklyIntro) => "開場動畫：每週第一次打開時播",
             (Lang::En, Row::RelativeWeeks) => "Weeks: count from the selected week",
             (Lang::ZhTw, Row::RelativeWeeks) => "週數欄：其他週寫跟選取那週差幾週",
             (Lang::En, Row::FirstDayOfWeek) => "Weeks: start on Sunday or Monday",

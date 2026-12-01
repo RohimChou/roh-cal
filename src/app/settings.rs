@@ -56,6 +56,8 @@ pub enum Row {
     CrossOutDone,
     /// The top-level `tab_bar`
     TabBar,
+    /// The top-level `weekly_intro`
+    WeeklyIntro,
     /// `[calendar] relative_weeks`
     RelativeWeeks,
     /// `[calendar] first_day_of_week`: one of two days, not a switch
@@ -87,6 +89,7 @@ pub fn rows() -> Vec<Row> {
         Row::Theme,
         Row::CrossOutDone,
         Row::TabBar,
+        Row::WeeklyIntro,
         Row::RelativeWeeks,
         Row::FirstDayOfWeek,
         Row::Dots,
@@ -104,11 +107,12 @@ pub fn rows() -> Vec<Row> {
 
 impl Row {
     /// Which table of the config file this row is in (`[calendar]`, `[month]`, `[colors]`);
-    /// `None` for the top level (`theme`, `cross_out_done`, `tab_bar`). The settings page is split into sections by this
+    /// `None` for the top level (`theme`, `cross_out_done`, `tab_bar`, `weekly_intro`). The settings page is split into
+    /// sections by this
     /// too
     pub fn section(self) -> Option<&'static str> {
         match self {
-            Self::Theme | Self::CrossOutDone | Self::TabBar => None,
+            Self::Theme | Self::CrossOutDone | Self::TabBar | Self::WeeklyIntro => None,
             Self::RelativeWeeks | Self::FirstDayOfWeek | Self::Dots => Some("calendar"),
             Self::GridLines | Self::CenterCursor | Self::Overflow => Some("month"),
             Self::ListWidth | Self::HideDone | Self::Hidden => Some("calendar_list"),
@@ -152,9 +156,14 @@ impl Row {
             // Text is dragged over in the day popup and on the help page; the help page is never open
             // with the settings page
             Self::Color("text_selection") => Some(&[Place::DayPopup]),
-            Self::Theme | Self::CrossOutDone | Self::TabBar | Self::HideDone | Self::Color(_) => {
-                None
-            }
+            // The intro is never on screen with the settings page; the row stays lit like the other
+            // settings that are not tied to one place
+            Self::Theme
+            | Self::CrossOutDone
+            | Self::TabBar
+            | Self::WeeklyIntro
+            | Self::HideDone
+            | Self::Color(_) => None,
         }
     }
 
@@ -170,6 +179,7 @@ impl Row {
             Self::Theme => "theme",
             Self::CrossOutDone => "cross_out_done",
             Self::TabBar => "tab_bar",
+            Self::WeeklyIntro => "weekly_intro",
             Self::RelativeWeeks => "relative_weeks",
             Self::FirstDayOfWeek => "first_day_of_week",
             Self::Dots => "dots",
@@ -191,6 +201,7 @@ impl Row {
             Self::Theme | Self::FirstDayOfWeek | Self::ListWidth | Self::Color(_) => None,
             Self::CrossOutDone => Some(&mut settings.cross_out_done),
             Self::TabBar => Some(&mut settings.tab_bar),
+            Self::WeeklyIntro => Some(&mut settings.weekly_intro),
             Self::RelativeWeeks => Some(&mut settings.calendar.relative_weeks),
             Self::Dots => Some(&mut settings.calendar.dots),
             Self::GridLines => Some(&mut settings.month.grid_lines),
@@ -222,6 +233,7 @@ impl Row {
             }
             Self::CrossOutDone => on_off(settings.cross_out_done),
             Self::TabBar => on_off(settings.tab_bar),
+            Self::WeeklyIntro => on_off(settings.weekly_intro),
             Self::RelativeWeeks => on_off(settings.calendar.relative_weeks),
             Self::FirstDayOfWeek => settings.calendar.first_day_of_week.name().to_string(),
             Self::Dots => on_off(settings.calendar.dots),

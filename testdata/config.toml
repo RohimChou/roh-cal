@@ -9,6 +9,8 @@ theme = "gruvbox-dark"
 cross_out_done = false
 # The tab bar on the top row: the views and their keys (default true)
 tab_bar = false
+# The intro plays on the first start of each week; false = only the very first time (default true)
+weekly_intro = false
 
 # The calendars (layouts 1 and 2)
 [calendar]

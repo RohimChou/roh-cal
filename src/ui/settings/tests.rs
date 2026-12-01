@@ -81,14 +81,15 @@ fn settings_list_theme_switches_and_colors_like_the_config_file() {
     // Expected box computed by a separate Python script (each role's palette name taken from
     // [roles] in themes/catppuccin-mocha.toml):
     // name column = longest name (first_day_of_week, 17 cells) + 3; the top-level rows (theme,
-    // cross_out_done, tab_bar) have 2 less indent and a name column 2 wider, so all values share one column;
+    // cross_out_done, tab_bar, weekly_intro) have 2 less indent and a name column 2 wider, so all values share
+    // one column;
     // the inside is as wide as a row (indent 4 + name column 20 + the longest value, catppuccin-mocha,
     // 16; tokyo-night's terminal_black with its swatch, 17) + 2 blank cells, 43 cells, where the
     // descriptions fit; the key hints on the bottom border are wider (5 groups, 30 cells, + 4 ` | ` + a
     // blank at each end = 44), so the inside is 44 cells;
-    // no blank lines; `[colors]` shows its first 10 colors (17 more below): 33 rows tall
+    // no blank lines; `[colors]` shows its first 10 colors (17 more below): 34 rows tall
     let (_, area, rows, buffer) = draw(SettingsPage::default(), 44);
-    assert_eq!(area, Rect::new(12, 6, 46, 33));
+    assert_eq!(area, Rect::new(12, 5, 46, 34));
     assert_eq!(
         rows,
         [
@@ -96,6 +97,7 @@ fn settings_list_theme_switches_and_colors_like_the_config_file() {
             "│  theme                 catppuccin-mocha    │",
             "│  cross_out_done        on                  │",
             "│  tab_bar               on                  │",
+            "│  weekly_intro          on                  │",
             "│  [calendar]                                │",
             "│    relative_weeks      off                 │",
             "│    first_day_of_week   sunday              │",
@@ -288,13 +290,13 @@ fn colors_scroll_inside_their_section() {
         app.settings_page().map(|page| (page.top, page.colors_top)),
         Some((0, 5))
     );
-    assert_eq!(rows[19], "│    week_number            yellow           │");
-    assert_eq!(rows[28], "│    checked                mauve            │");
-    // The scrollbar beside the colors (x 45, rows 19-28): its thumb moved down from the top, and the
+    assert_eq!(rows[20], "│    week_number            yellow           │");
+    assert_eq!(rows[29], "│    checked                mauve            │");
+    // The scrollbar beside the colors (x 45, rows 20-29): its thumb moved down from the top, and the
     // rows above `[colors]` keep a plain border
     let border = |dy: u16| cell(&buffer, area, 45, dy).symbol().to_string();
-    assert_eq!(border(19), "│");
-    assert!((20..=28).any(|dy| border(dy) == "┃"));
+    assert_eq!(border(20), "│");
+    assert!((21..=29).any(|dy| border(dy) == "┃"));
     assert_eq!(border(5), "│");
     // Back up to text: `[colors]` scrolls back to its first color; a row above `[colors]` keeps it
     let page = SettingsPage {
@@ -351,10 +353,11 @@ fn clicks_map_to_the_rows() {
     assert_eq!(click(8, y_of(Row::Theme)), Some(0));
     assert_eq!(click(8, y_of(Row::CrossOutDone)), Some(1));
     assert_eq!(click(8, y_of(Row::TabBar)), Some(2));
-    assert_eq!(click(8, y_of(Row::RelativeWeeks)), Some(3));
-    assert_eq!(click(8, y_of(Row::FirstDayOfWeek)), Some(4));
-    assert_eq!(click(8, y_of(Row::Dots)), Some(5));
-    assert_eq!(click(1, y_of(Row::GridLines)), Some(6));
+    assert_eq!(click(8, y_of(Row::WeeklyIntro)), Some(3));
+    assert_eq!(click(8, y_of(Row::RelativeWeeks)), Some(4));
+    assert_eq!(click(8, y_of(Row::FirstDayOfWeek)), Some(5));
+    assert_eq!(click(8, y_of(Row::Dots)), Some(6));
+    assert_eq!(click(1, y_of(Row::GridLines)), Some(7));
     assert_eq!(
         click(8, y_of(Row::ListWidth)),
         Some(index_of(Row::ListWidth))
@@ -364,7 +367,7 @@ fn clicks_map_to_the_rows() {
     let height = area.height;
     for (dx, dy) in [
         (8, height - 2),
-        (8, y_of(Row::TabBar) + 1),
+        (8, y_of(Row::WeeklyIntro) + 1),
         (8, y_of(Row::RelativeWeeks) - 1),
         (8, y_of(Row::ListWidth) - 1),
         (8, y_of(Row::Color("text")) - 1),

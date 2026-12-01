@@ -21,7 +21,8 @@ use std::path::Path;
 use toml_edit::{DocumentMut, Item, Table, TableLike};
 
 /// The settings that can change at runtime = the config file's content, with the same structure: `theme`,
-/// `cross_out_done` and `tab_bar` = the top-level `theme = "..."`, `cross_out_done = ...` and `tab_bar = ...`,
+/// `cross_out_done`, `tab_bar` and `weekly_intro` = the top-level `theme = "..."`, `cross_out_done = ...`,
+/// `tab_bar = ...` and `weekly_intro = ...`,
 /// `calendar` = `[calendar]`, `month` = `[month]`,
 /// `calendar_list` = `[calendar_list]`, `day_popup` = `[day_popup]`, `colors` = `[colors]`
 ///
@@ -40,6 +41,9 @@ pub struct Settings {
     /// The tab bar on the top row (the views `1` `2` `3` `4` switch to, see `ui::tabs`); when off, the views take
     /// that row too
     pub tab_bar: bool,
+    /// The intro plays on the first start of each week (see `main::intro_due`); when off, only the very first
+    /// time (and with `--sample`, and from the help page with `i`)
+    pub weekly_intro: bool,
     /// `[calendar]`: switches for the calendars of layouts 1 and 2
     pub calendar: CalendarSettings,
     /// `[month]`: switches for the big month calendar (layout 2)
@@ -77,6 +81,7 @@ impl Default for Settings {
             theme: theme::DEFAULT.to_string(),
             cross_out_done: true,
             tab_bar: true,
+            weekly_intro: true,
             calendar: CalendarSettings::default(),
             month: MonthSettings::default(),
             calendar_list: CalendarListSettings::default(),

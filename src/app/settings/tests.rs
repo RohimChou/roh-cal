@@ -26,7 +26,7 @@ fn closing_saves_only_what_changed_and_says_when_it_cannot() {
     assert!(!path.exists());
     // Change relative_weeks, then close: only that line is written
     press(&mut app, KeyCode::Char(','));
-    for _ in 0..3 {
+    for _ in 0..4 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -38,7 +38,7 @@ fn closing_saves_only_what_changed_and_says_when_it_cannot() {
     assert_eq!(app.notice, None);
     // Ctrl+C saves before quitting too
     press(&mut app, KeyCode::Char(','));
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -70,9 +70,9 @@ fn closing_saves_only_what_changed_and_says_when_it_cannot() {
 #[test]
 fn color_rows_go_through_the_palette_and_keep_only_overrides() {
     let mut app = app_with_settings();
-    // Row 14 is text's color: l switches to the palette's next color
+    // Row 15 is text's color: l switches to the palette's next color
     // (subtext0), records it in [colors], and the screen changes right away
-    for _ in 0..13 {
+    for _ in 0..14 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -295,6 +295,7 @@ fn every_switch_has_a_row() {
         theme: _,
         cross_out_done: _,
         tab_bar: _,
+        weekly_intro: _,
         colors: _,
         calendar:
             CalendarSettings {
@@ -316,7 +317,7 @@ fn every_switch_has_a_row() {
             },
         day_popup: DayPopupSettings { by_calendar: _ },
     } = Settings::default();
-    assert_eq!(rows().len(), 13 + theme::ROLES.len());
+    assert_eq!(rows().len(), 14 + theme::ROLES.len());
 }
 
 #[test]
@@ -432,6 +433,12 @@ fn comma_opens_it_and_hl_change_the_chosen_row() {
     assert!(!app.settings.tab_bar);
     press(&mut app, KeyCode::Char('h'));
     assert!(app.settings.tab_bar);
+    // j to weekly_intro: l turns it off (on by default), h on again
+    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('l'));
+    assert!(!app.settings.weekly_intro);
+    press(&mut app, KeyCode::Char('h'));
+    assert!(app.settings.weekly_intro);
     // j to relative_weeks: l turns it on, h turns it off again
     press(&mut app, KeyCode::Char('j'));
     press(&mut app, KeyCode::Char('l'));
@@ -490,7 +497,7 @@ fn r_resets_a_row_and_capital_r_then_y_resets_everything() {
     let mut app = app_with_settings();
     // theme switched to gruvbox-dark, relative_weeks on, grid_lines off
     press(&mut app, KeyCode::Char('l'));
-    for _ in 0..3 {
+    for _ in 0..4 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -514,7 +521,7 @@ fn r_resets_a_row_and_capital_r_then_y_resets_everything() {
         app.settings_page().map(|page| page.confirm_reset),
         Some(false)
     );
-    assert_eq!(app.settings_page().map(|page| page.row), Some(6));
+    assert_eq!(app.settings_page().map(|page| page.row), Some(7));
     assert!(app.settings.calendar.relative_weeks);
     // R then y: resets everything, and the screen colors go back to the default theme
     press(&mut app, KeyCode::Char('R'));
@@ -540,7 +547,7 @@ fn r_resets_a_row_and_capital_r_then_y_resets_everything() {
     assert_eq!(app.settings, Settings::default());
     std::fs::remove_dir_all(&dir).expect("clean up");
     // The theme row can also be reset alone with r
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut app, KeyCode::Char('k'));
     }
     press(&mut app, KeyCode::Char('h'));
@@ -551,9 +558,9 @@ fn r_resets_a_row_and_capital_r_then_y_resets_everything() {
 
 #[test]
 fn clicking_chooses_a_row_then_changes_it_and_clicking_outside_closes() {
-    // 100 × 30: the box (32 tall, cut to 30) starts at row 0; grid_lines is list line 8 (theme,
-    // cross_out_done, tab_bar, [calendar], relative_weeks, first_day_of_week, dots, [month], grid_lines):
-    // border 1 + 8 = 9
+    // 100 × 30: the box (33 tall, cut to 30) starts at row 0; grid_lines is list line 9 (theme,
+    // cross_out_done, tab_bar, weekly_intro, [calendar], relative_weeks, first_day_of_week, dots, [month],
+    // grid_lines): border 1 + 9 = 10
     let mut app = app_with_settings();
     let click = |app: &mut App, column, row| {
         app.handle_mouse(MouseEvent {
@@ -563,20 +570,20 @@ fn clicking_chooses_a_row_then_changes_it_and_clicking_outside_closes() {
             modifiers: KeyModifiers::NONE,
         });
     };
-    click(&mut app, 50, 9);
-    assert_eq!(app.settings_page().map(|page| page.row), Some(6));
+    click(&mut app, 50, 10);
+    assert_eq!(app.settings_page().map(|page| page.row), Some(7));
     assert!(app.settings.month.grid_lines);
     // Click the chosen row again: change the value
-    click(&mut app, 50, 9);
+    click(&mut app, 50, 10);
     assert!(!app.settings.month.grid_lines);
     // Wheel: choose the next row
     app.handle_mouse(MouseEvent {
         kind: MouseEventKind::ScrollDown,
         column: 50,
-        row: 9,
+        row: 10,
         modifiers: KeyModifiers::NONE,
     });
-    assert_eq!(app.settings_page().map(|page| page.row), Some(7));
+    assert_eq!(app.settings_page().map(|page| page.row), Some(8));
     // Click outside the box: closes it, and the calendar underneath is not clicked
     click(&mut app, 0, 0);
     assert_eq!(app.settings_page(), None);

@@ -2956,10 +2956,10 @@ fn the_first_day_of_week_can_change_while_the_month_grid_is_open() {
     app.screen = Rect::new(0, 0, 80, 17);
     draw_app(&mut app, 80, 17);
     assert_eq!(app.month_top, Some(date(2026, 9, 28)));
-    // On the settings page (`,`, 4 rows down), `l` switches to Sunday: the grid behind it starts each week
+    // On the settings page (`,`, 5 rows down), `l` switches to Sunday: the grid behind it starts each week
     // on Sunday right away, its top on the Sunday before (9/27), so 10/17's week stays where it was
     press(&mut app, KeyCode::Char(','));
-    for _ in 0..4 {
+    for _ in 0..5 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -2978,7 +2978,7 @@ fn the_first_day_of_week_can_change_while_the_month_grid_is_open() {
     draw_app(&mut app, 80, 17);
     assert_eq!(app.month_top, Some(date(2026, 10, 18)));
     press(&mut app, KeyCode::Char(','));
-    for _ in 0..4 {
+    for _ in 0..5 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('h'));

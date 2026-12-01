@@ -56,7 +56,7 @@ Try it with the built-in sample task file:
 roh-cal --sample
 ```
 
-On the first start of each week (and with every `--sample`), it opens with a 5.5-second intro (any key skips it); `~/.local/state/roh-cal/splash-seen` (`$XDG_STATE_HOME` respected) remembers the date it last played; `?` then `i` replays it any time; resetting all settings (`,` then `R` `y`) plays it again on the next start. Every `--sample` starts from a fresh copy with its dates moved to this week, so check off, edit and delete as you like. Press `?` for the keys, `2` and `3` for the other views, `q` to quit. Without `--tasks`, roh-cal reads `~/.local/share/roh-cal/tasks.md`. A task file looks like this:
+On the first start of each week (and with every `--sample`), it opens with a 5.5-second intro (any key skips it); `~/.local/state/roh-cal/splash-seen` (`$XDG_STATE_HOME` respected) remembers the date it last played (`weekly_intro = false` in the config file: only the very first time); `?` then `i` replays it any time; resetting all settings (`,` then `R` `y`) plays it again on the next start. Every `--sample` starts from a fresh copy with its dates moved to this week, so check off, edit and delete as you like. Press `?` for the keys, `2` and `3` for the other views, `q` to quit. Without `--tasks`, roh-cal reads `~/.local/share/roh-cal/tasks.md`. A task file looks like this:
 
 ```markdown
 # Work
@@ -194,6 +194,7 @@ Archived calendars (`archived:<date>` in the heading) are listed last, under an 
 | `theme` | `"nord-bright"` | Color theme, same names as `--theme` (the built-in ones are in [themes/](themes/)) |
 | `cross_out_done` | `true` | Strike through done tasks' titles; off, only their gray color sets them apart |
 | `tab_bar` | `true` | The tab bar on the top row (the views and their keys); off, the views take that row too |
+| `weekly_intro` | `true` | The intro plays on the first start of each week; off, only the very first time (`?` then `i` still replays it) |
 | `[calendar]` `relative_weeks` | `false` | Week column: the selected week shows its number, the other weeks how far away they are |
 | `[calendar]` `first_day_of_week` | `"sunday"` | The day each week starts on in the calendars (layouts 1 and 2, the week view's small one) and their week numbers: `"sunday"` or `"monday"` |
 | `[calendar]` `dots` | `true` | Dots right of the dates in layout 1's calendar and the week view's small one, one per item that day (up to 4), in the color of its most urgent open item |

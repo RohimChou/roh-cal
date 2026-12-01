@@ -119,6 +119,7 @@ fn load_reads_the_sample_and_treats_a_missing_file_as_defaults() {
             theme: "gruvbox-dark".to_string(),
             cross_out_done: false,
             tab_bar: false,
+            weekly_intro: false,
             calendar: CalendarSettings {
                 relative_weeks: true,
                 first_day_of_week: FirstDayOfWeek::Monday,
