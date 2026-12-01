@@ -47,7 +47,8 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 | `src/theme.rs` | 顏色：每個角色配一個顏色（`Theme`，角色名 = `ROLES`）；一套 theme 是一個 TOML 檔（`[palette]` 色票 + `[roles]` 每個角色用哪個），內建的在 `themes/`、用 `include_str!` 編進執行檔；`Theme::build` = theme + 設定檔 `[colors]` 蓋掉的顏色；`background` 角色是 theme 配的背景色（rcal 不畫背景，只拿來跟 `selection` 混出分頁列的底色），`theme::mix` 把兩個顏色照比例混（開場動畫和分頁列共用；有一邊不是 RGB 時，過一半才換成第二個）；`Theme::dimmed` = 用不到的東西（設定頁的列、說明頁的段落）變暗的樣式：`other_month` 的顏色，是 `reset` 時改用 terminal 自己的 faint 字（SGR 2；terminal 那套只有 16 色，沒辦法把字和背景混一半） | |
 | `themes/` | 內建的 theme 檔：`catppuccin-mocha`、`gruvbox-dark`、`tokyo-night`、`dracula`、`nord-bright`（預設，`theme::DEFAULT`；Nord 每個顏色亮一點、鮮一點，色相不變；從背景混出來的照同樣比例重算）、`one-dark`、`rose-pine`、`terminal`（只用 terminal 的 16 色）；每套都寫了它配的背景色 `background`（`terminal` 那套不知道底下是什麼顏色，寫 `reset`：分頁列就用原本的 `selection`）；加一套 = 加一個檔 + `theme::BUILTIN` 加一筆（`--help`、設定頁跟著有；README 的清單、test 的抽查要自己加） | |
 | `src/ui.rs` | 把畫面切成最上面的分頁列（`tabs.rs`）、side menu（terminal 至少 120 格寬才有；寬的時候 `s` 藏起來 / 叫回來，馬上存進設定檔 `[calendar_list] hidden`，下次開照樣藏著；不夠寬時鍵盤在 side menu = 蓋在主畫面左邊，`side_overlay`）、月曆、事項、下面的操作說明（每組鍵中間一條 `line` 色的 `|`，比字暗：`texts.rs` 的字照樣用兩個空格分組，畫的時候 `hint_spans` 照兩個空格切開、插 `hint_separator`；跳窗下框的按鍵提示（說明頁、編輯框和它的 `#` 清單、設定頁、選顏色）也一樣，用 `border_hints`（兩邊各空一格），照提示寬度撐開的框也照這一行的寬度算；鍵盤在跳窗、side menu 時換成它們自己的說明）；滑鼠點到什麼；事的標題 `title_span`（每個畫面共用：做完刪除線（設定檔 `cross_out_done = false` 不畫，只剩灰色）；進行中粗體、前面加 🚧，emoji 固定 2 格寬、自帶顏色）；標題（和時間）前面當天的順序（`order_spans`：有 `order:N` 的事畫成一個方塊：只有數字本身（9 以內 1 格）、反白加粗（`REVERSED`：底色 = 那件事自己的顏色，優先度的紅橘黃、做完的灰），後面再空一格；`planner::time_and_title` 放在時間前面，所以事項欄、跳窗、週檢視都有，大月曆的格子和跨日的條（`month::item_line`、`bar_line`）也畫；任務頁照檔案順序、詳細框列得出欄位，都不畫）；標題前面日曆短名那一欄（`short_name`：事項所在日曆的 `Heading::short`，最多畫 8 格 `SHORT_WIDTH`；`short_column`：一個清單裡最寬的短名 = 欄寬，都沒有就是 0、不畫這一欄；`short_span`：那件的短名補空白到欄寬再空一格，`muted`，日曆沒短名的整格空白；事項欄的欄寬照同一個月列出的事算（`planner::item_line`，接在日期後面），週檢視照那一天的事算（`day::popup_line` 的 `column`，接在勾選框後面）；大月曆的格子、跳窗、任務頁不畫）、標題後面要接的 `after_title`（有 `owner` 欄位：` [Sam]`；有 body：` »`（`BODY_MARK`，East Asian Width N，「寫法規矩」那 11 個字型都有）；`muted`、不劃掉、不粗體）：版型 1 的事項欄、跳窗、週檢視、任務頁各自接在自己那一行的最後，大月曆的格子不接（太窄）；不放進 `title_span`（大月曆也用它、字會吃到刪除線和粗體）、`planner::time_and_title`、`day::popup_line`（跳窗假設最後一個 span 是標題，拿去換行、算拖曳選字）；跳窗換行時每一行都先扣掉它的寬度、接在標題最後一行後面（`title_cells` 在接之前算，拖曳複製不含它），跳窗的寬度也把它算進去；右下角的提示（`App::toast`）蓋在最下面一列的最右邊，前後各空一格，`notice` 色 | ✓ |
-| `src/ui/notes.rs` | 當天頁右半邊的筆記框 | ✓ |
+| `src/app/notes.rs` | 當天頁的筆記（`Notes`）：文字框用 ratatui-textarea（`TextArea`：游標、換行、復原都是它的），檔案是任務檔資料夾裡的 `notes.md`（`paths::notes_file`，任務檔是 symlink 時放在真的那個資料夾），開 rcal 時讀（`Notes::open`；沒有這個檔 = 空的、打字之後才寫；讀不到（不是「沒有」）= 這次都不存，免得蓋掉，最下面一列說）。沒有存檔鍵：打的字改到內容時記下時間（`Notes::changed`），主迴圈每一輪 `App::keep_notes`：最後一次改過 1 秒（`SAVE_AFTER`）、或鍵盤已經離開筆記（`Esc`、`Tab`、點別的地方、換版型）就存（`files::write_atomically`），關掉 rcal 時也存；等著存的時候主迴圈最多睡到該存的時候。跟檔案一樣就不寫。在別處改的（修改時間變了）重新讀進來、游標留在同一行同一格（新的內容沒那麼長就到最後），但有打的字還沒存時不讀：存的時候蓋過去。按鍵：鍵盤在筆記（`Focus::Notes`）時 `App::handle_normal_key` 一開始就整個交給 `handle_notes_key`，`q`、數字鍵、`?` 都是打字，只有 `Esc`（回清單）、`Tab` / `Shift+Tab`（換框）、`Ctrl+C`（離開）不是 | |
+| `src/ui/notes.rs` | 畫當天頁右半邊的筆記框：圓角框（鍵盤在筆記時 `focus` 色），上框「筆記」，下框右邊「還沒存」/「已存」（檔案在了才寫）；字在框裡左右各空 1 格（`text_area`），長的行照字換行（`WrapMode::WordOrGlyph`，中文沒空白就照字斷），字一律 `text` 色；空的時候一行灰的「隨便寫：停手 1 秒就自動存進 notes.md」。游標用 terminal 自己的（`frame.set_cursor_position`，TextArea 自己畫的游標關掉），輸入法的選字框才會跟在那裡；鍵盤在筆記、沒有別的框蓋著時才有 | ✓ |
 | `src/ui/tabs.rs` | 最上面的分頁列：五個版型 ` 1 calendar ` ` 2 month ` ` 3 tasks ` ` 4 week ` ` 5 day `（名字在 `texts.rs` 的 `tabs`），現在的版型是一整塊（`┃` 那格也算）：底色是 `selection` 往 theme 的背景混 25%（`Theme::tab_background`，比選取列淡一點），左邊一條淡一點的 `focus` 色 `┃`（`Theme::tab_bar`：往 `selection` 混 35%），字是粗體 `focus`；其他的 `muted`；每個分頁不管有沒有選到都佔一樣寬（`┃` 那格 + 字），換版型時字不動；點分頁 = 按那個數字鍵（`ui::tab_at`，`App::handle_normal_mouse` 最前面就判斷，跳窗、叫出來的 side menu 開著也能點）；設定檔 `tab_bar = false` 時 `ui::areas` 給它 0 列，那一列還給下面的畫面 | ✓ |
 | `src/ui/tests.rs` | 畫面 test（大部分；說明頁、設定頁的在 `ui/help/tests.rs`、`ui/settings/tests.rs`）：預期畫面由 `tools/regen_ui_screens.py` 重算、寫回這個檔 | |
 | `src/ui/months.rs` | 版型 1 的排版：每個月幾列、列號、捲到哪（只算數字） | |
@@ -63,6 +64,7 @@ cargo fmt && cargo clippy --all-targets -- -D warnings
 App::run 的迴圈
  ├─ App::update_today    今天 = 系統日期（開著過了半夜就換日；選到的那天不動）
  ├─ App::refresh_tasks   任務檔在別處改過（修改時間變了、內容跟畫面的不一樣）就重新載入，每個版型都跟著變
+ ├─ App::keep_notes      筆記：打完 1 秒（或鍵盤離開筆記）就存；在別處改過就重新讀進來
  ├─ 記下 terminal 大小（app.screen）
  ├─ ui::render
  │   ├─ 最上面一列：分頁列 tabs::render
@@ -75,7 +77,7 @@ App::run 的迴圈
  │   ├─ 跳窗（版型 2 那天的事、不夠寬時的 side menu、編輯框、詳細框、說明頁、設定頁）蓋在最上面；設定頁先捲到選到的那列（settings::scrolled）
  │   ├─ 確認框（confirm::render，問要不要打勾、刪、全部還原）再蓋在跳窗上面
  │   └─ 開場動畫（Mode::Splash）蓋住全部：splash::render，帶「播了幾秒」；播滿 5.5 秒（SPLASH_FOR），畫之前就關掉（App::end_finished_splash）
- └─ 等一個輸入，最多等 1 秒（REFRESH_EVERY；沒輸入就直接下一輪，回去檢查任務檔）；開場動畫播放中只等 33 毫秒（FRAME_EVERY），它才動得起來
+ └─ 等一個輸入，最多等 1 秒（REFRESH_EVERY；沒輸入就直接下一輪，回去檢查任務檔）；開場動畫播放中只等 33 毫秒（FRAME_EVERY），它才動得起來；有筆記等著存時最多等到該存的時候
      → App::handle_key / App::handle_mouse（滑鼠點的位置用 ui::click_at 換算）
      └─ 先看 App::mode（同時只會有一種）：開場動畫播放中，任何鍵、點一下、滾輪都只是跳過它（不清最下面一列的通知，
         剛打開時的「任務檔有 N 處寫錯」才看得到）；說明頁、設定頁（問要不要全部還原時，滑鼠給確認框）、確認框（問要不要打勾、刪）、編輯框、詳細框、改期中各自收按鍵和滑鼠，
@@ -125,6 +127,7 @@ App::run 的迴圈
 | :- | :- |
 | 版面 | 主畫面左右平分（`ui::Areas` 的 `day_list`、`notes`）：左邊是選到那天的事、右邊是筆記 |
 | 左邊 = 跳窗 | 不另外寫一套：鍵盤在左邊就是 `Focus::Day`（`home_focus`），按鍵、滑鼠、寫檔後選回哪件全照跳窗；`ui/day.rs` 的 `layout` 遇到當天頁就把框撐滿左半邊（不置中、不照內容算大小，左右各空 1 格、上下不空），`ui::day_bounds` 讓畫面和滑鼠換算拿同一塊。上框右邊的「未完成 / 已完成」放不下就不寫（寬度固定，不像跳窗會撐開） |
+| 右邊 = 筆記 | 一張、不跟日期換（`app/notes.rs`）。`Tab` 的順序：清單 → 筆記 → side menu（有的話）→ 清單；`Shift+Tab` 反過來 |
 | 跟跳窗不同的地方 | 沒有「關掉」：`q` 離開 rcal、`Esc` 回版型 1（跟任務頁一樣）、點框外不會關（`App::on_day_page_list` 只在點到左邊時才交給 `click_day`）；`[` `]` 換月時鍵盤留在清單（`jump_month`）；`Tab` 在清單和 side menu 之間換；改期 `r` 跟任務頁一樣借版型 1 的月曆，做完回來；設定頁把跳窗的設定（`Place::DayPopup`）在當天頁一律當成在畫面上 |
 
 ## 改了畫面之後
@@ -186,5 +189,9 @@ App::run 的迴圈
 - 編輯框逐欄編輯只有事項有；日曆的編輯框（名字、短名、封存…）還是只能打那一行
 - 編輯框的「+」列每打一個字、每畫一次都重讀那一行好幾次（`Editor::rows`、`pending`、`base_item` 各自 parse）：一行很短，量不出差別
 - `refresh_tasks` 每秒看一次修改時間（`std::fs::metadata`）：很便宜，但不是馬上；要即時可以換成 `notify` crate 監看檔案（多一個 crate、多一條 thread）
+- 筆記在 rcal 裡打了還沒存（1 秒內）、同時在別處也改了：存的時候蓋過別處改的（`Notes::reload` 等著存時不讀）。要更穩可以存之前先比修改時間，不一樣就另存一份（例：`notes.conflict.md`）
+- 筆記的 `Ctrl+C` 是離開（跟其他地方一樣），不是複製；ratatui-textarea 的複製 / 貼上（`Ctrl+X` `Ctrl+Y`）只在它自己裡面，不是系統剪貼簿。從系統貼上靠 terminal 把字一個一個送進來（沒開 bracketed paste），貼很長的字會慢
+- 筆記檔是 `\r\n` 換行的話，每行最後的 `\r` 會留在字裡
+- 說明頁「檔案」那段沒列筆記檔的路徑（只有任務檔、設定檔）
 - 開場動畫的小工具（`noise`、`gradient`、`cycle`、braille 的 `Dots`）都放在 `ui/splash.rs`（`mix` 分頁列也要用，已經搬到 `theme.rs`）：別的畫面要用（例：其他地方也要漸層色、braille 線）時，搬到 `ui.rs` 或自己一個 module
 - `tools/expected_screen.py` 有 4 種畫面（版型 1、3、任務頁、side menu）擠在一個檔：可以一個版型一個檔，共用的（字寬、讀任務檔）放一起

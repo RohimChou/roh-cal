@@ -89,6 +89,14 @@ pub struct Texts {
     pub hints_day_page: &'static str,
     /// The title on the day page's notes box
     pub notes_title: &'static str,
+    /// On the notes box's bottom border while something typed waits to be saved
+    pub notes_unsaved: &'static str,
+    /// On the notes box's bottom border once the notes are in their file
+    pub notes_saved: &'static str,
+    /// Gray in the empty notes box: what it is for
+    pub notes_placeholder: &'static str,
+    /// The key hints on the bottom row while the notes have the keyboard
+    pub hints_notes: &'static str,
     /// The key hints on the bottom row while the keyboard is in the side menu (calendar list)
     pub hints_side: &'static str,
     /// The keys on the bottom border of the editor's `#` list
@@ -256,8 +264,12 @@ const EN: Texts = Texts {
     header_tasks: " Tasks",
     hints_tasks: " jk move  hl fold  Space check  e edit  a add  o editor  s calendars  ? help  , settings  q quit",
     hints_day: " jk move  hl day  Space check  e edit  v details  a add  r reschedule  d delete  c group  Esc close",
-    hints_day_page: " jk move  hl day  Space check  e edit  v details  a add  r reschedule  d delete  c group",
+    hints_day_page: " jk move  hl day  Tab notes  Space check  e edit  v details  a add  r reschedule  d delete  c group",
     notes_title: " Notes ",
+    notes_unsaved: " not saved yet ",
+    notes_saved: " saved ",
+    notes_placeholder: "Type anything: saved to notes.md a second after you stop",
+    hints_notes: " Esc back  Tab pane  Ctrl+U undo  Ctrl+R redo",
     hints_side: " jk move  Space show / hide  Enter only this  a/A add calendar  e rename  d delete  Esc back",
     hash_list_keys: " Enter pick  Esc close ",
     editor_words: EditorWords {
@@ -414,6 +426,15 @@ const EN: Texts = Texts {
                 places: &[],
             },
             HelpSection {
+                title: "Notes (day page)",
+                keys: &[
+                    ("type", "saved a second after"),
+                    ("Esc", "back to the day's items"),
+                    ("Ctrl+U / Ctrl+R", "undo / redo"),
+                ],
+                places: &[Focus::Notes],
+            },
+            HelpSection {
                 title: "Tasks page",
                 keys: &[
                     ("gg / G", "first / last item"),
@@ -551,8 +572,12 @@ const ZH_TW: Texts = Texts {
     header_tasks: " 任務",
     hints_tasks: " jk 移動  hl 收合  Space 打勾  e 編輯  a 新增  o 編輯器  s 日曆  ? 說明  , 設定  q 離開",
     hints_day: " jk 移動  hl 換天  Space 打勾  e 編輯  v 內容  a 新增  r 改期  d 刪除  c 分組  Esc 關閉",
-    hints_day_page: " jk 移動  hl 換天  Space 打勾  e 編輯  v 內容  a 新增  r 改期  d 刪除  c 分組",
+    hints_day_page: " jk 移動  hl 換天  Tab 筆記  Space 打勾  e 編輯  v 內容  a 新增  r 改期  d 刪除  c 分組",
     notes_title: " 筆記 ",
+    notes_unsaved: " 還沒存 ",
+    notes_saved: " 已存 ",
+    notes_placeholder: "隨便寫：停手 1 秒就自動存進 notes.md",
+    hints_notes: " Esc 回去  Tab 換框  Ctrl+U 復原  Ctrl+R 重做",
     hints_side: " jk 移動  Space 勾選  Enter 只看這個  a/A 新增日曆  e 改名  d 刪除  Esc 回去",
     hash_list_keys: " Enter 選定  Esc 收起 ",
     editor_words: EditorWords {
@@ -707,6 +732,15 @@ const ZH_TW: Texts = Texts {
                     ("Esc", "回到月曆"),
                 ],
                 places: &[],
+            },
+            HelpSection {
+                title: "筆記（當天頁）",
+                keys: &[
+                    ("type", "停手 1 秒自動存"),
+                    ("Esc", "回到那天的事"),
+                    ("Ctrl+U / Ctrl+R", "復原 / 重做"),
+                ],
+                places: &[Focus::Notes],
             },
             HelpSection {
                 title: "任務頁",
@@ -1006,6 +1040,14 @@ impl Texts {
             (Lang::ZhTw, Notice::NoEditor(name)) => {
                 format!(" 開不了編輯器 {name}：設定 $EDITOR，例：export EDITOR=nvim")
             }
+            (Lang::En, Notice::NotesFailed(kind)) => format!(" Could not save the notes ({kind})"),
+            (Lang::ZhTw, Notice::NotesFailed(kind)) => format!(" 筆記存不進去（{kind}）"),
+            (Lang::En, Notice::NotesUnreadable(kind)) => {
+                format!(" Could not read the notes file ({kind}): notes typed now are not saved")
+            }
+            (Lang::ZhTw, Notice::NotesUnreadable(kind)) => {
+                format!(" 讀不到筆記檔（{kind}）：這次打的筆記不會存")
+            }
         }
     }
 
@@ -1262,12 +1304,14 @@ impl Texts {
             (Lang::En, Focus::Side) => "calendar list",
             (Lang::En, Focus::Tasks) => "tasks page",
             (Lang::En, Focus::Cell) => "items",
+            (Lang::En, Focus::Notes) => "notes",
             (Lang::ZhTw, Focus::Calendar) => "月曆",
             (Lang::ZhTw, Focus::Agenda) => "事項",
             (Lang::ZhTw, Focus::Day) => "那天的事",
             (Lang::ZhTw, Focus::Side) => "日曆清單",
             (Lang::ZhTw, Focus::Tasks) => "任務頁",
             (Lang::ZhTw, Focus::Cell) => "事項",
+            (Lang::ZhTw, Focus::Notes) => "筆記",
         }
     }
 

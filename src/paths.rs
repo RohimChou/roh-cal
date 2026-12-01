@@ -15,6 +15,13 @@ pub fn tasks_file() -> Option<PathBuf> {
     )
 }
 
+/// The day page's notes: `notes.md` in the task file's folder (the real one, when the task file is a
+/// symlink), so the notes go wherever the tasks are kept
+pub fn notes_file(tasks: &Path) -> PathBuf {
+    let tasks = std::fs::canonicalize(tasks).unwrap_or_else(|_| tasks.to_path_buf());
+    tasks.with_file_name("notes.md")
+}
+
 /// Config file: `$XDG_CONFIG_HOME/roh-cal/config.toml`, or `~/.config/roh-cal/config.toml` if unset
 pub fn config_file() -> Option<PathBuf> {
     Some(

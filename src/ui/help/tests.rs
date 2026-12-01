@@ -425,14 +425,15 @@ fn full_page_lists_every_section_side_by_side_without_aligning() {
         let (area, rows, _) = draw(
             lang,
             100,
-            50,
+            52,
             Help {
                 full: true,
                 scroll: 0,
             },
         );
-        // The longer column (right) is 46 lines + padding 2 + border 2: it just fits, no scrolling
-        assert_eq!(area.height, 50, "{lang:?}");
+        // The longer column (left: calendar 6, views 10, notes 4, tasks page 10, mouse 9, system 4, and a
+        // blank line between two sections) is 48 lines + padding 2 + border 2: it just fits, no scrolling
+        assert_eq!(area.height, 52, "{lang:?}");
         let text = rows.join("\n");
         for section in page.left.iter().chain(page.right) {
             assert!(text.contains(section.title), "{}", section.title);

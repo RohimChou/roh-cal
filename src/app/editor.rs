@@ -636,7 +636,7 @@ impl App {
     pub(super) fn start_adding(&mut self) {
         let near = match self.focus {
             Focus::Agenda | Focus::Tasks | Focus::Day | Focus::Cell => self.chosen_item().cloned(),
-            Focus::Calendar | Focus::Side => self
+            Focus::Calendar | Focus::Side | Focus::Notes => self
                 .items_on(self.selected)
                 .first()
                 .map(|item| (*item).clone()),

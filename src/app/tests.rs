@@ -2036,32 +2036,18 @@ fn five_opens_the_day_page_on_the_selected_days_items() {
 }
 
 #[test]
-fn tab_on_the_day_page_goes_between_its_list_and_the_side_menu() {
-    // Wide enough for the side menu: Tab and Shift+Tab go list ⇄ side menu (no calendar or agenda to go
-    // through); Esc in the side menu comes back to the list
+fn the_side_menu_on_the_day_page_goes_back_to_the_list() {
+    // Wide enough for the side menu: Shift+Tab from the list goes to it (the Tab order is in
+    // `notes::tests`), and Esc there comes back to the list
     let mut app = app_with(ITEMS);
     app.screen = Rect::new(0, 0, 130, 20);
     press(&mut app, KeyCode::Char('5'));
-    press(&mut app, KeyCode::Tab);
-    assert_eq!(app.focus, Focus::Side);
-    press(&mut app, KeyCode::Tab);
-    assert_eq!(app.focus, Focus::Day);
     press(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus, Focus::Side);
-    press(&mut app, KeyCode::BackTab);
-    assert_eq!(app.focus, Focus::Day);
-    press(&mut app, KeyCode::Tab);
+    // The settings page lights the day popup's settings on the day page, wherever the keyboard is
+    assert!(app.on_screen(settings::Place::DayPopup));
     press(&mut app, KeyCode::Esc);
     assert_eq!((app.view, app.focus), (View::Day, Focus::Day));
-    // Too narrow for the side menu: Tab stays on the list
-    app.screen = Rect::new(0, 0, 80, 20);
-    press(&mut app, KeyCode::Tab);
-    assert_eq!(app.focus, Focus::Day);
-    // The settings page lights the day popup's settings on the day page, wherever the keyboard is
-    app.screen = Rect::new(0, 0, 130, 20);
-    press(&mut app, KeyCode::Tab);
-    assert_eq!(app.focus, Focus::Side);
-    assert!(app.on_screen(settings::Place::DayPopup));
 }
 
 #[test]
@@ -2098,7 +2084,7 @@ fn the_mouse_works_on_the_day_pages_list() {
     let mut app = app_with(ITEMS);
     app.screen = Rect::new(0, 0, 130, 20);
     press(&mut app, KeyCode::Char('5'));
-    press(&mut app, KeyCode::Tab);
+    press(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus, Focus::Side);
     let list = ui::day_area(&app);
     // A click on the second item: the keyboard comes to the list, the item is chosen

@@ -568,6 +568,7 @@ pub fn render(frame: &mut Frame, app: &mut App) {
         // show its keys
         let line = match app.view {
             View::Day if app.focus == Focus::Day => hints_line(app, texts.hints_day_page),
+            _ if app.focus == Focus::Notes => hints_line(app, texts.hints_notes),
             _ if app.focus == Focus::Day => hints_line(app, texts.hints_day),
             _ if app.focus == Focus::Side => hints_line(app, texts.hints_side),
             View::Tasks => hints_line(app, texts.hints_tasks),

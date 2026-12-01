@@ -6,6 +6,7 @@ mod detail;
 mod editor;
 mod help;
 mod moving;
+mod notes;
 mod picker;
 mod settings;
 mod tasks;
@@ -17,6 +18,7 @@ pub use detail::Detail;
 pub use editor::{Editor, EditorRow, Target};
 pub use help::Help;
 pub use moving::Moving;
+pub use notes::Notes;
 pub use picker::Picker;
 pub use settings::{Place, Row, SettingsPage, rows};
 pub use tasks::TaskRow;
@@ -89,6 +91,8 @@ pub enum Focus {
     /// week view's boxes):
     /// `j` / `k` choose them one by one, going on to the next / previous day that has items
     Cell,
+    /// The day page's notes (`Tab` from its list): keys type into them (`app/notes.rs`)
+    Notes,
 }
 
 /// What a click landed on, to tell a double click (two clicks on the same one within `DOUBLE_CLICK`)
@@ -463,6 +467,8 @@ pub struct App {
     pub screen: Rect,
     /// Where the task file is (checking and editing write back to it); `None` = no task file (tests), no writes
     pub tasks_path: Option<PathBuf>,
+    /// The day page's notes (`notes.md` next to the task file)
+    pub notes: Notes,
     /// The task file's content that the screen shows (as read at start, or as roh-cal last wrote or reloaded
     /// it); a file that differs from it was changed elsewhere
     tasks_text: String,
@@ -543,6 +549,7 @@ impl App {
             splash_marker: None,
             screen: Rect::default(),
             tasks_path: None,
+            notes: Notes::default(),
             tasks_text: String::new(),
             tasks_modified: None,
             notice: None,
@@ -796,7 +803,12 @@ impl App {
     pub fn chosen(&self) -> Option<Entry<'_>> {
         match self.focus {
             Focus::Agenda => self.agenda().get(self.agenda_index).copied(),
-            Focus::Calendar | Focus::Side | Focus::Tasks | Focus::Day | Focus::Cell => None,
+            Focus::Calendar
+            | Focus::Side
+            | Focus::Tasks
+            | Focus::Day
+            | Focus::Cell
+            | Focus::Notes => None,
         }
     }
 
@@ -808,7 +820,7 @@ impl App {
             Focus::Tasks => self.tasks_chosen(),
             Focus::Day => self.day_items().get(self.day_index).copied(),
             Focus::Cell => self.cell_items().get(self.cell_index).copied(),
-            Focus::Calendar | Focus::Side => None,
+            Focus::Calendar | Focus::Side | Focus::Notes => None,
         }
     }
 
@@ -876,6 +888,9 @@ impl App {
             self.update_today(Zoned::now().date());
             // Changes made to the task file elsewhere (e.g. saved in Obsidian) show up in every view
             self.refresh_tasks();
+            // The notes: saved a moment after typing stops (or once the keyboard leaves them), read back in
+            // when changed elsewhere
+            self.keep_notes(Instant::now());
             // Record the terminal size first (it changes when the window is resized),
             // so drawing and mouse positions agree
             let size = terminal.size()?;
@@ -891,6 +906,10 @@ impl App {
             };
             let wait = self.toast.map_or(wait, |(_, shown)| {
                 wait.min(TOAST_FOR.saturating_sub(shown.elapsed()))
+            });
+            // Typed notes waiting to be saved: wake up when they are due
+            let wait = self.notes.save_due().map_or(wait, |due| {
+                wait.min(due.saturating_duration_since(Instant::now()))
             });
             if !event::poll(wait)? {
                 continue;
@@ -909,6 +928,8 @@ impl App {
                 self.open_in_editor(terminal)?;
             }
         }
+        // Quitting: notes typed just now are not lost
+        self.save_notes();
         Ok(())
     }
 
@@ -1002,6 +1023,11 @@ impl App {
     /// Other keys depend on which pane has the keyboard (`after_g`: the key before this one was a `g` in the
     /// side menu or on the tasks page)
     fn handle_normal_key(&mut self, key: KeyEvent, after_g: bool) {
+        // The notes take every key as typing (`1`, `q`, `?` too), but for the few that leave them
+        if self.focus == Focus::Notes {
+            self.handle_notes_key(key);
+            return;
+        }
         match key.code {
             // While the popup or the side menu called up when narrow is open, q only closes it
             // (like the help page) and does not quit
@@ -1078,6 +1104,8 @@ impl App {
                 Focus::Tasks => self.handle_tasks_key(key, after_g),
                 Focus::Day => self.handle_day_key(key.code),
                 Focus::Cell => self.handle_cell_key(key.code),
+                // Taken by `handle_notes_key` before getting here
+                Focus::Notes => {}
             },
         }
     }
@@ -1633,6 +1661,7 @@ impl App {
             Focus::Tasks => self.choose_task(isize::from(step)),
             Focus::Day => self.choose_day(isize::from(step)),
             Focus::Cell => self.choose_next_cell(i64::from(step)),
+            Focus::Notes => {}
         }
     }
 
@@ -1745,11 +1774,13 @@ impl App {
 
     /// `Tab`: calendar → agenda (skipped if there are no items, or in layout 2) → side menu (only if drawn)
     /// → calendar;
-    /// on the tasks page and the day page: its list ⇄ side menu (only if drawn); ignored while layout 2's
-    /// popup is open
+    /// on the tasks page: tasks page ⇄ side menu (only if drawn); on the day page: list → notes → side menu
+    /// (only if drawn) → list; ignored while layout 2's popup is open
     fn next_focus(&mut self) {
         match self.focus {
-            Focus::Day if self.view == View::Day && self.side_shown() => self.focus = Focus::Side,
+            Focus::Day if self.view == View::Day => self.focus = Focus::Notes,
+            Focus::Notes if self.side_shown() => self.focus = Focus::Side,
+            Focus::Notes => self.focus = Focus::Day,
             Focus::Day => {}
             Focus::Calendar => {
                 self.enter_items();
@@ -1768,11 +1799,14 @@ impl App {
 
     /// `Shift+Tab`: `Tab` backwards: calendar → side menu (only if drawn) → agenda (skipped if there are no
     /// items, or in layout 2) → calendar;
-    /// on the tasks page and the day page: its list ⇄ side menu (only if drawn); ignored while layout 2's
-    /// popup is open
+    /// on the tasks page: tasks page ⇄ side menu (only if drawn); on the day page: list → side menu (only if
+    /// drawn) → notes → list; ignored while layout 2's popup is open
     fn previous_focus(&mut self) {
         match self.focus {
             Focus::Day if self.view == View::Day && self.side_shown() => self.focus = Focus::Side,
+            Focus::Day if self.view == View::Day => self.focus = Focus::Notes,
+            Focus::Side if self.view == View::Day => self.focus = Focus::Notes,
+            Focus::Notes => self.focus = Focus::Day,
             Focus::Day => {}
             Focus::Calendar | Focus::Tasks if self.side_shown() => self.focus = Focus::Side,
             Focus::Calendar => self.enter_items(),
@@ -1944,7 +1978,7 @@ impl App {
             Focus::Day => self.choose_day_line(line),
             Focus::Cell => self.choose_cell_line(line),
             // The tasks page remembers its choice by file line already
-            Focus::Calendar | Focus::Side | Focus::Tasks => {}
+            Focus::Calendar | Focus::Side | Focus::Tasks | Focus::Notes => {}
         }
     }
 

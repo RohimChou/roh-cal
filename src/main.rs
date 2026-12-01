@@ -18,6 +18,7 @@ mod theme;
 mod ui;
 
 use app::App;
+use app::Notes;
 use app::Notice;
 use clap::{Parser, builder::PossibleValuesParser};
 use color_eyre::{
@@ -82,6 +83,14 @@ fn main() -> Result<()> {
         // Changes made on the settings page are saved back to this same file
         // (if it does not exist yet, it is created only when something changed)
         app.config_path = config_path;
+        // The day page's notes: `notes.md` next to the task file (read now, written once something is typed)
+        if let Some(path) = &path {
+            let (notes, error) = Notes::open(paths::notes_file(path));
+            app.notes = notes;
+            if let Some(kind) = error {
+                app.notice = Some(Notice::NotesUnreadable(kind));
+            }
+        }
         // Checking and editing write back to this same file (the default file is kept even if it does not exist
         // yet; adding an item creates it)
         app.tasks_path = path;

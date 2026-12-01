@@ -33,6 +33,11 @@ pub enum Notice {
     SettingsFailed(ErrorKind),
     /// `o` could not start the editor (e.g. `$EDITOR` names one that is not installed); carries its name
     NoEditor(String),
+    /// The day page's notes could not be saved to their file (e.g. no permission)
+    NotesFailed(ErrorKind),
+    /// The notes file is there but could not be read: the notes typed this time are not saved, so they
+    /// cannot write over it
+    NotesUnreadable(ErrorKind),
 }
 
 /// The record of one write (for undo): the whole file before and after
@@ -135,7 +140,7 @@ impl App {
         let day = match self.focus {
             Focus::Agenda => self.chosen().map(|entry| entry.date),
             Focus::Day | Focus::Cell => Some(self.selected),
-            Focus::Calendar | Focus::Side | Focus::Tasks => None,
+            Focus::Calendar | Focus::Side | Focus::Tasks | Focus::Notes => None,
         };
         let Some(day) = day else {
             return;

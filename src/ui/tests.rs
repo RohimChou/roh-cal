@@ -6443,7 +6443,8 @@ fn the_day_page_lists_the_days_items_on_the_left_and_the_notes_on_the_right() {
     // 80 × 10, day page: the main view (y 1-8) splits in two 40-cell halves. The left one is the day popup's
     // box filling its half: the date between ‹ › on the top border (「未完成 1 / 已完成 1」 does not fit
     // beside it in 38 cells, so it is left out), a blank cell in from the border, no blank rows, the
-    // grouping switch on the bottom border. The right one is the notes box, titled 「筆記」
+    // grouping switch on the bottom border. The right one is the notes box, titled 「筆記」; empty, it says
+    // what it is for in gray, a blank cell in from the border (36 cells: just fits)
     let text = "- [ ] Buy groceries @2026-10-17 17:30\n- Farmers market @2026-10-17 10:00\n\
                     - [x] Clean the garage @2026-10-17\n";
     let mut app = App::new(
@@ -6459,7 +6460,7 @@ fn the_day_page_lists_the_days_items_on_the_left_and_the_notes_on_the_right() {
         area_rows(buffer, Rect::new(0, 1, 80, 8)),
         [
             "╭ ‹ 2026/10/17（六） › ────────────────╮╭ 筆記 ────────────────────────────────╮",
-            "│  ∙ 10:00 Farmers market              ││                                      │",
+            "│  ∙ 10:00 Farmers market              ││ 隨便寫：停手 1 秒就自動存進 notes.md │",
             "│  ✓\u{a0}Clean the garage                  ││                                      │",
             "│  ◌\u{a0}17:30 Buy groceries               ││                                      │",
             "│                                      ││                                      │",
@@ -6468,10 +6469,12 @@ fn the_day_page_lists_the_days_items_on_the_left_and_the_notes_on_the_right() {
             "╰──────────────────────── ✓\u{a0}照日曆分組 ╯╰──────────────────────────────────────╯",
         ]
     );
-    // The bottom row: the popup's keys without 「Esc 關閉」 (nothing to close), cut at 80 cells
+    assert_eq!(buffer[(42, 2)].fg, Theme::default().muted);
+    // The bottom row: the popup's keys with 「Tab 筆記」 and without 「Esc 關閉」 (nothing to close), cut at 80
+    // cells
     assert_eq!(
         text_rows(buffer)[9],
-        " jk 移動 | hl 換天 | Space 打勾 | e 編輯 | v 內容 | a 新增 | r 改期 | d 刪除 | c"
+        " jk 移動 | hl 換天 | Tab 筆記 | Space 打勾 | e 編輯 | v 內容 | a 新增 | r 改期 |"
     );
     // The list has the keyboard: its border in the focus color, the notes' in the line color; the chosen
     // item (y 2) has the selection background from border to border
@@ -6488,4 +6491,56 @@ fn the_day_page_lists_the_days_items_on_the_left_and_the_notes_on_the_right() {
         top.starts_with("╭ ‹ 2026/10/17（六） › ───── 未完成 1 / 已完成 1 ╮╭ 筆記 "),
         "{top}"
     );
+}
+
+#[test]
+fn the_day_pages_notes_wrap_and_show_where_typing_goes() {
+    // 80 × 10, the notes (x 40-79, y 1-8) have the keyboard: their border in the focus color, the list's in
+    // the line color. Typed: a short line, then 20 CJK characters: 40 cells do not fit in the 36 inside, so
+    // 18 go on the first row and 2 on the next. Nothing saved yet: 「還沒存」 on the bottom border's right.
+    // The terminal's cursor is after the last character: x 42 + 4, y 2 + 2
+    let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
+    app.view = View::Day;
+    app.focus = Focus::Notes;
+    for character in "Call Sam 10:00\n一二三四五六七八九十甲乙丙丁戊己庚辛壬癸".chars()
+    {
+        let code = match character {
+            '\n' => ratatui::crossterm::event::KeyCode::Enter,
+            other => ratatui::crossterm::event::KeyCode::Char(other),
+        };
+        app.notes.type_key(code.into(), std::time::Instant::now());
+    }
+    let mut terminal = draw_app(&mut app, 80, 10);
+    let buffer = terminal.backend().buffer().clone();
+    assert_eq!(
+        area_rows(&buffer, Rect::new(40, 1, 40, 8)),
+        [
+            "╭ 筆記 ────────────────────────────────╮",
+            "│ Call Sam 10:00                       │",
+            "│ 一二三四五六七八九十甲乙丙丁戊己庚辛 │",
+            "│ 壬癸                                 │",
+            "│                                      │",
+            "│                                      │",
+            "│                                      │",
+            "╰────────────────────────────── 還沒存 ╯",
+        ]
+    );
+    let theme = Theme::default();
+    assert_eq!(buffer[(40, 1)].fg, theme.focus);
+    assert_eq!(buffer[(0, 1)].fg, theme.line);
+    assert_eq!(buffer[(42, 2)].fg, theme.text);
+    assert_eq!(
+        terminal.get_cursor_position().expect("cursor"),
+        Position::new(46, 4)
+    );
+    assert!(terminal.backend().cursor_visible());
+    // The bottom row: the notes' own keys
+    assert_eq!(
+        text_rows(&buffer)[9],
+        " Esc 回去 | Tab 換框 | Ctrl+U 復原 | Ctrl+R 重做"
+    );
+    // The keyboard back on the list: no cursor in the notes
+    app.focus = Focus::Day;
+    let mut terminal = draw_app(&mut app, 80, 10);
+    assert!(!terminal.backend_mut().cursor_visible());
 }
