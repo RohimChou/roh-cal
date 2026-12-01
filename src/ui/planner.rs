@@ -65,12 +65,20 @@ pub fn render(frame: &mut Frame, calendar: Rect, agenda: Rect, app: &mut App) {
             Some(item) => vec![item],
             None => months.day_items(app.selected),
         };
-        // The agenda scrolls within that month (a new month starts from its first row)
-        let previous = app
-            .agenda_window
-            .filter(|(window_month, _)| *window_month == month)
-            .map_or(0, |(_, offset)| offset);
-        let window = (month, months.window_for(month, previous, &targets));
+        // The agenda scrolls within that month. Keyboard on the agenda: just enough to show the chosen
+        // item (a new month starts from its first row); on the calendar: the selected day's items (or the
+        // next day's) go on the top row
+        let window = match app.chosen() {
+            Some(item) => {
+                let previous = app
+                    .agenda_window
+                    .filter(|(window_month, _)| *window_month == month)
+                    .map_or(0, |(_, offset)| offset);
+                months.window_for(month, previous, &[item])
+            }
+            None => months.window_at(app.selected),
+        };
+        let window = (month, window);
         months.window = Some(window);
         // Then scroll the whole screen: if not scrolled yet (just opened, or after `t`), put the selected
         // day's month at the top first

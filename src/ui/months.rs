@@ -242,6 +242,19 @@ impl<'a> Months<'a> {
         usize::try_from(window.clamp(0, max)).unwrap_or(0)
     }
 
+    /// Which row the agenda of `day`'s month scrolls to when the calendar selects `day`: `day`'s first item
+    /// (a multi-day item that covers it counts) goes on the top row; a day with no items: the next day
+    /// that has some; near the end of the month it stops when the last item touches the bottom
+    pub fn window_at(&self, day: Date) -> usize {
+        let month = day.first_of_month();
+        let items = self.month_items(month);
+        let row = items
+            .iter()
+            .position(|entry| entry.is_on(day) || entry.date > day)
+            .unwrap_or(items.len());
+        row.min(self.layout_height(month) - MONTH_ROWS)
+    }
+
     /// The top row after scrolling: keep the selected week at least `margin` rows from the top and
     /// bottom edges (see `scrolled_top`), then make the `targets` items visible too (at their position
     /// after the `window` scroll, no margin); if they do not fit, favor the top one

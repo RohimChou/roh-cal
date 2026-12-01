@@ -67,7 +67,7 @@ App::run 的迴圈
  │   ├─ 最上面一列：分頁列 tabs::render
  │   ├─ 主畫面：planner::render（版型 1）/ month::render（版型 2，見下面「版型 2」）/ tasks::render（任務頁）
  │   │   版型 1：
- │   │   ├─ Months::window_for    選取的那個月，右邊在月份裡捲到哪 → app.agenda_window
+ │   │   ├─ Months::window_at / window_for  選取的那個月，右邊在月份裡捲到哪 → app.agenda_window
  │   │   ├─ Months::scrolled_to   整個畫面捲到哪                 → app.calendar_top
  │   │   ├─ Months::visible_rows  畫面上每一列是什麼
  │   │   └─ 一列一列畫，左右兩個框的同一列在同一個高度
@@ -96,7 +96,7 @@ App::run 的迴圈
 | 列號 | 今天那個月的第一列是第 0 列，往下是正、往上是負；`block_start`、`block_at` 從第 0 列一個月一個月數過去 |
 | 一塊 | 一個月 = `MONTH_ROWS`（6）列 + 1 條線，不管有幾週、幾件事；事比 6 件多時排成 `layout_height` 列，在那一塊裡捲 |
 | 分欄 | 只有 1 欄，再寬也一樣：一個月的第 i 列就是那個月的第 i 件（捲過的話加上捲了幾列，`Row::Week::item`） |
-| 月份裡捲（`window`） | 只有選取的那個月會捲，其他月顯示前面幾件；記在 `App::agenda_window` |
+| 月份裡捲（`window`） | 只有選取的那個月會捲，其他月顯示前面幾件。鍵盤在月曆：選到那天的第一件（蓋到那天的跨日事項也算；那天沒事就換下一個有事的那天）放在最上面，捲到最後一件碰到底就停（`window_at`）；鍵盤在事項欄：捲最少、讓選到的那件看得到（`window_for`）；記在 `App::agenda_window` |
 | 整個畫面捲（`scrolled_to`） | 選取那週離上下邊緣至少留 2 列（像 vim 的 scrolloff），再讓要看的事也看得到 |
 | 一行（`Entry`） | 右邊的一行 = 哪件事 + 列在哪天；`App::agenda()` 排好的順序就是右邊由上到下的順序（同一天：有 `order:N` 的最前面、數字小的在前（`Item::order`；同一個數字照後面的規則），再來是行程（沒有勾選框的）、進行中 `[/]`（這三層是 `day_rank`），再來是從上個月接過來的、沒時間的、照時間；一樣的照檔案順序。版型 2 的格子、週檢視用 `App::items_on`：一樣先照 `day_rank`，再來是比較早開始的、照時間；跳窗用 `App::day_items`：排成樹、子任務接在上層後面，再照日曆分組），`agenda_index`、滑鼠點到的 `Click::Item` 都是這裡面的位置 |
 | 要看的事 | 鍵盤在右邊 = 選到的那一行；鍵盤在月曆 = 選取那天的事 |

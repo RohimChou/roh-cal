@@ -162,6 +162,37 @@ fn busy_months_scroll_inside() {
 }
 
 #[test]
+fn the_selected_days_items_go_on_the_top_row() {
+    // October: one item a day on 10/1-10/20 except 10/10 (19 items, 6 rows, so at most 19 - 6 = 13)
+    let text = (1..=20)
+        .filter(|&day| day != 10)
+        .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
+        .collect::<String>();
+    let app = app_with(&text);
+    let months = Months::new(&app);
+    // 10/5: 4 items before it → row 4 on top; 10/1: no scrolling
+    assert_eq!(months.window_at(date(2026, 10, 5)), 4);
+    assert_eq!(months.window_at(date(2026, 10, 1)), 0);
+    // 10/10 has no items: the next day's (10/11, after 9 items) goes on top
+    assert_eq!(months.window_at(date(2026, 10, 10)), 9);
+    // Near the end: 10/18 (after 16 items) and 10/31 (no items after it) stop at 13
+    assert_eq!(months.window_at(date(2026, 10, 18)), 13);
+    assert_eq!(months.window_at(date(2026, 10, 31)), 13);
+    // A multi-day item covering the day counts as that day's: Trip (10/3-8) is listed on 10/3, second
+    // after 10/1's a; selecting 10/6 puts Trip on top, not 10/6's b; 10/9 (Trip is over, nothing until
+    // 10/20) puts 10/20's item on top
+    let text = "- [ ] a @2026-10-01\n- Trip @2026-10-03..2026-10-08\n- [ ] b @2026-10-06\n"
+        .to_string()
+        + &(20..=27)
+            .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
+            .collect::<String>();
+    let app = app_with(&text);
+    let months = Months::new(&app);
+    assert_eq!(months.window_at(date(2026, 10, 6)), 1);
+    assert_eq!(months.window_at(date(2026, 10, 9)), 3);
+}
+
+#[test]
 fn the_scrollbar_thumb_shows_how_much_and_where() {
     // Everything visible: no scrollbar
     assert_eq!(thumb_rows(5, 5, 0), None);
