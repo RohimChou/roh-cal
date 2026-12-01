@@ -376,8 +376,8 @@ fn unchecked_groups_leave_the_agenda() {
 
 #[test]
 fn the_agenda_is_one_column_so_h_and_l_keep_the_choice() {
-    // 107 wide, 11 items in October: one column however wide, one item per row (Item 9 is 6 rows below
-    // Item 3); h, l and the arrows keep the chosen item
+    // 107 wide, 11 items in October: one column however wide, one item per row (Item 6 is 4 rows below
+    // Item 2); h, l and the arrows keep the chosen item
     let text: String = (1..=11)
         .map(|day| format!("- [ ] Item {day} @2026-10-{day:02}\n"))
         .collect();
@@ -396,8 +396,8 @@ fn the_agenda_is_one_column_so_h_and_l_keep_the_choice() {
             row.contains(text)
         })
     };
-    let row = row_of("Item 3 ").expect("Item 3 on screen");
-    assert_eq!(row_of("Item 9 "), Some(row + 6));
+    let row = row_of("Item 2 ").expect("Item 2 on screen");
+    assert_eq!(row_of("Item 6 "), Some(row + 4));
     app.choose(2);
     let title = |app: &App| app.chosen().map(|entry| entry.item.title.clone());
     for code in [

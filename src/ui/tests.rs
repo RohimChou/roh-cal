@@ -74,9 +74,10 @@ pub(super) fn area_rows(buffer: &Buffer, area: Rect) -> Vec<String> {
 
 #[test]
 fn calendar_from_this_month_down_with_a_thick_line_between_years() {
-    // Only January shows its year (its month name goes on the next row); the header's corner shows the
-    // top week's year (2026年); the line between years is thick; today, which is selected, gets brackets
-    let terminal = draw(Lang::ZhTw, 42, 26, date(2026, 10, 17));
+    // Every month takes 6 rows (a month with 5 weeks has a row without dates at the bottom); only January
+    // shows its year (its month name goes on the next row); the header's corner shows the top week's year
+    // (2026年); the line between years is thick; today, which is selected, gets brackets
+    let terminal = draw(Lang::ZhTw, 42, 29, date(2026, 10, 17));
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
@@ -89,18 +90,21 @@ fn calendar_from_this_month_down_with_a_thick_line_between_years() {
             "│       42 │ 11  12  13  14  15  16 [17] │",
             "│       43 │ 18  19  20  21  22  23  24  │",
             "│       44 │ 25  26  27  28  29  30  31  │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│  11月 45 │  1   2   3   4   5   6   7  │",
             "│       46 │  8   9  10  11  12  13  14  │",
             "│       47 │ 15  16  17  18  19  20  21  │",
             "│       48 │ 22  23  24  25  26  27  28  │",
             "│       49 │ 29  30                      │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│  12月 49 │          1   2   3   4   5  │",
             "│       50 │  6   7   8   9  10  11  12  │",
             "│       51 │ 13  14  15  16  17  18  19  │",
             "│       52 │ 20  21  22  23  24  25  26  │",
             "│       53 │ 27  28  29  30  31          │",
+            "│          │                             │",
             "│━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│",
             "│2027年  1 │                      1   2  │",
             "│   1月  2 │  3   4   5   6   7   8   9  │",
@@ -180,7 +184,7 @@ fn calendar_scrolls_down_only_when_the_selection_gets_close_to_the_bottom() {
         app.selected = day;
         draw_app(&mut app, 42, 12);
     }
-    // October's first 3 rows have scrolled off the top (11/7 is in November's first row: weeks start on
+    // October's first 4 rows have scrolled off the top (11/7 is in November's first row: weeks start on
     // Sunday); no January on screen, so the header shows the year
     assert_eq!(
         text_rows(draw_app(&mut app, 42, 12).backend().buffer()),
@@ -189,8 +193,8 @@ fn calendar_scrolls_down_only_when_the_selection_gets_close_to_the_bottom() {
             "╭────────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  │",
             "│──────────┼─────────────────────────────│",
-            "│       43 │ 18  19  20  21  22  23  24  │",
             "│       44 │ 25  26  27  28  29  30  31  │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│   Nov 45 │  1   2   3   4   5   6  [7] │",
             "│       46 │  8   9  10  11  12  13  14  │",
@@ -211,9 +215,9 @@ fn calendar_scrolls_down_only_when_the_selection_gets_close_to_the_bottom() {
             "│       42 │ 11  12  13  14  15  16  17  │",
             "│       43 │ 18  19  20  21  22  23  24  │",
             "│       44 │ 25  26  27  28  29  30 [31] │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│   Nov 45 │  1   2   3   4   5   6   7  │",
-            "│       46 │  8   9  10  11  12  13  14  │",
             "╰────────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s cale",
         ]
@@ -287,14 +291,16 @@ fn click_positions_map_to_the_dates_on_screen() {
     assert_eq!(date_at(&app, 14, 7), Some(date(2026, 10, 18)));
     // 11/1 (Sunday) is in the first cell of November's first row (its `1` at x 14); 12/31 is a Thursday
     // (x 28-31)
-    assert_eq!(date_at(&app, 14, 10), Some(date(2026, 11, 1)));
-    assert_eq!(date_at(&app, 29, 20), Some(date(2026, 12, 31)));
-    // No date: the extra cell at the end, the blanks before 10/1, the line between months, the year/month
-    // column, the week-number column, the header, the border, the key hints, the blank space on the right
+    assert_eq!(date_at(&app, 14, 11), Some(date(2026, 11, 1)));
+    assert_eq!(date_at(&app, 29, 22), Some(date(2026, 12, 31)));
+    // No date: the extra cell at the end, the blanks before 10/1, the row without dates under October's 5
+    // weeks, the line between months, the year/month column, the week-number column, the header, the
+    // border, the key hints, the blank space on the right
     for (x, y) in [
         (40, 6),
         (13, 4),
         (20, 9),
+        (20, 10),
         (5, 6),
         (9, 6),
         (20, 2),
@@ -317,10 +323,10 @@ fn click_positions_follow_the_scroll() {
         app.selected = day;
         draw_app(&mut app, 47, 12);
     }
-    // The top rows are the weeks of 10/18 and 10/25, then a line, then 11/1 (Sunday, the first cell,
-    // x 12-15) to 11/7, then the week of 11/8
-    assert_eq!(date_at(&app, 13, 4), Some(date(2026, 10, 18)));
-    assert_eq!(date_at(&app, 13, 5), Some(date(2026, 10, 25)));
+    // The top rows are the week of 10/25, October's row without dates, a line, then 11/1 (Sunday, the
+    // first cell, x 12-15) to 11/7, then the week of 11/8
+    assert_eq!(date_at(&app, 13, 4), Some(date(2026, 10, 25)));
+    assert_eq!(date_at(&app, 13, 5), None);
     assert_eq!(date_at(&app, 13, 6), None);
     assert_eq!(date_at(&app, 14, 7), Some(date(2026, 11, 1)));
     assert_eq!(date_at(&app, 13, 8), Some(date(2026, 11, 8)));
@@ -600,10 +606,10 @@ fn unchecked_calendars_hide_their_items() {
             "│────────────────────────────────────││       42 │ 12  13  14  15⠂ 16⠂[17] 18  ││ 10/20 A really long title that just keeps goi│",
             "│ ✓\u{a0}Ungrouped                      2 ││       43 │ 19  20⠂ 21  22  23  24  25  ││                                              │",
             "│ ◌\u{a0}Personal                       5 ││       44 │ 26  27  28  29  30  31      ││                                              │",
-            "│ ✓\u{a0}Work                           1 ││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
-            "│   ✓\u{a0}Year-end odds and ends and p 2 ││   Nov 44 │                          1  ││  11/3 09:30 Release v2.3                     │",
+            "│ ✓\u{a0}Work                           1 ││          │                             ││                                              │",
+            "│   ✓\u{a0}Year-end odds and ends and p 2 ││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
+            "│                                    ││   Nov 44 │                          1  ││  11/3 09:30 Release v2.3                     │",
             "│                                    ││       45 │  2   3⠂  4   5   6   7   8  ││                                              │",
-            "│                                    ││       46 │  9  10  11  12  13  14  15  ││                                              │",
             "╰────────────────────────────────────╯╰────────────────────────────────────────╯╰──────────────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
         ]
@@ -645,16 +651,16 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
             "│─────────────────────││       42 │ 11  12  13  14⠒ 15  16 [17] ││ 10/20 Ship the v2.4 release                                 │",
             "│ ✓\u{a0}Work            1 ││       43 │ 18  19  20⠂ 21⠂ 22  23  24  ││ 10/21 10:00 Design review                                   │",
             "│   ✓\u{a0}Search revamp 2 ││       44 │ 25  26  27  28  29  30  31  ││                                                             │",
-            "│ ✓\u{a0}Personal        1 ││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
-            "│────── 已封存 ───────││  11月 45 │  1   2   3   4   5   6   7  ││                                                             │",
-            "│ ◌\u{a0}Payments API v2 2 ││       46 │  8   9  10  11  12  13  14  ││                                                             │",
-            "│ ◌\u{a0}Tokyo trip      1 ││       47 │ 15  16  17  18  19  20  21  ││                                                             │",
-            "│   ◌\u{a0}Packing list  0 ││       48 │ 22  23  24  25  26  27  28  ││                                                             │",
-            "│ ◌\u{a0}2025 holidays   1 ││       49 │ 29  30                      ││                                                             │",
+            "│ ✓\u{a0}Personal        1 ││          │                             ││                                                             │",
+            "│────── 已封存 ───────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
+            "│ ◌\u{a0}Payments API v2 2 ││  11月 45 │  1   2   3   4   5   6   7  ││                                                             │",
+            "│ ◌\u{a0}Tokyo trip      1 ││       46 │  8   9  10  11  12  13  14  ││                                                             │",
+            "│   ◌\u{a0}Packing list  0 ││       47 │ 15  16  17  18  19  20  21  ││                                                             │",
+            "│ ◌\u{a0}2025 holidays   1 ││       48 │ 22  23  24  25  26  27  28  ││                                                             │",
+            "│                     ││       49 │ 29  30                      ││                                                             │",
+            "│                     ││          │                             ││                                                             │",
             "│                     ││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
             "│                     ││  12月 49 │          1   2   3   4   5  ││                                                             │",
-            "│                     ││       50 │  6   7   8   9  10  11  12  ││                                                             │",
-            "│                     ││       51 │ 13  14  15  16  17  18  19  ││                                                             │",
             "╰─────────────────────╯╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -692,16 +698,16 @@ fn archived_calendars_get_their_own_part_at_the_bottom_of_the_side_menu() {
             "│─────────────────────││       42 │ 11  12  13  14⠒ 15  16 [17] ││ 10/14 Index the old orders                                  │",
             "│ ✓\u{a0}Work            1 ││       43 │ 18  19  20⠂ 21⠂ 22  23  24  ││ 10/20 Ship the v2.4 release                                 │",
             "│   ✓\u{a0}Search revamp 2 ││       44 │ 25  26  27  28  29  30  31  ││ 10/21 10:00 Design review                                   │",
-            "│ ✓\u{a0}Personal        1 ││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
-            "│───── Archived ──────││   Nov 45 │  1   2   3   4   5   6   7  ││                                                             │",
-            "│ ✓\u{a0}Payments API v2 2 ││       46 │  8   9  10  11  12  13  14  ││                                                             │",
-            "│ ◌\u{a0}Tokyo trip      1 ││       47 │ 15  16  17  18  19  20  21  ││                                                             │",
-            "│   ◌\u{a0}Packing list  0 ││       48 │ 22  23  24  25  26  27  28  ││                                                             │",
-            "│ ◌\u{a0}2025 holidays   1 ││       49 │ 29  30                      ││                                                             │",
+            "│ ✓\u{a0}Personal        1 ││          │                             ││                                                             │",
+            "│───── Archived ──────││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
+            "│ ✓\u{a0}Payments API v2 2 ││   Nov 45 │  1   2   3   4   5   6   7  ││                                                             │",
+            "│ ◌\u{a0}Tokyo trip      1 ││       46 │  8   9  10  11  12  13  14  ││                                                             │",
+            "│   ◌\u{a0}Packing list  0 ││       47 │ 15  16  17  18  19  20  21  ││                                                             │",
+            "│ ◌\u{a0}2025 holidays   1 ││       48 │ 22  23  24  25  26  27  28  ││                                                             │",
+            "│                     ││       49 │ 29  30                      ││                                                             │",
+            "│                     ││          │                             ││                                                             │",
             "│                     ││──────────┼─────────────────────────────││─────────────────────────────────────────────────────────────│",
             "│                     ││   Dec 49 │          1   2   3   4   5  ││                                                             │",
-            "│                     ││       50 │  6   7   8   9  10  11  12  ││                                                             │",
-            "│                     ││       51 │ 13  14  15  16  17  18  19  ││                                                             │",
             "╰─────────────────────╯╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
         ]
@@ -890,23 +896,23 @@ fn agenda_lists_each_months_items_next_to_it() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││  10/5 Pay the phone bill        │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/10 Farmers market            │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/15 Fix the login bug         │",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/16 17:30 Send the weekly upda│",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 Dinner with friends       │",
-            "│          │                             ││ 10/17 08:00 Coffee chat         │",
+            "│  10月 40 │                  1   2   3  ││ 10/10 Farmers market            │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/15 Fix the login bug         ┃",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/16 17:30 Send the weekly upda┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 Dinner with friends       ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 08:00 Coffee chat         ┃",
             "│          │                             ││ 10/18 07:00 Go hiking           │",
-            "│          │                             ││ 10/20 A really long title that j│",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
+            "│──────────┼─────────────────────────────││───────────────────── 還有 1 件 ─│",
             "│  11月 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3        │",
             "│       46 │  8   9  10  11  12  13  14  ││                                 │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                 │",
             "│       48 │ 22  23  24  25  26  27  28  ││                                 │",
             "│       49 │ 29  30                      ││                                 │",
+            "│          │                             ││                                 │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  12月 49 │          1   2   3   4   5  ││ 12/31 23:00 New Year's Eve count│",
             "│       50 │  6   7   8   9  10  11  12  ││                                 │",
+            "│       51 │ 13  14  15  16  17  18  19  ││                                 │",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -926,23 +932,23 @@ fn the_calendar_without_dots() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││  10/5 Pay the phone bill        │",
-            "│       41 │  4   5   6   7   8   9  10  ││ 10/10 Farmers market            │",
-            "│       42 │ 11  12  13  14  15  16 [17] ││ 10/15 Fix the login bug         │",
-            "│       43 │ 18  19  20  21  22  23  24  ││ 10/16 17:30 Send the weekly upda│",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 Dinner with friends       │",
-            "│          │                             ││ 10/17 08:00 Coffee chat         │",
+            "│  10月 40 │                  1   2   3  ││ 10/10 Farmers market            │",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/15 Fix the login bug         ┃",
+            "│       42 │ 11  12  13  14  15  16 [17] ││ 10/16 17:30 Send the weekly upda┃",
+            "│       43 │ 18  19  20  21  22  23  24  ││ 10/17 Dinner with friends       ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 08:00 Coffee chat         ┃",
             "│          │                             ││ 10/18 07:00 Go hiking           │",
-            "│          │                             ││ 10/20 A really long title that j│",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
+            "│──────────┼─────────────────────────────││───────────────────── 還有 1 件 ─│",
             "│  11月 45 │  1   2   3   4   5   6   7  ││  11/3 09:30 Release v2.3        │",
             "│       46 │  8   9  10  11  12  13  14  ││                                 │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                 │",
             "│       48 │ 22  23  24  25  26  27  28  ││                                 │",
             "│       49 │ 29  30                      ││                                 │",
+            "│          │                             ││                                 │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  12月 49 │          1   2   3   4   5  ││ 12/31 23:00 New Year's Eve count│",
             "│       50 │  6   7   8   9  10  11  12  ││                                 │",
+            "│       51 │ 13  14  15  16  17  18  19  ││                                 │",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -951,8 +957,8 @@ fn the_calendar_without_dots() {
 
 #[test]
 fn the_agenda_stays_one_column_when_wide() {
-    // Agenda 58 cells wide: still one column. October's 8 items need more than its 6 rows (2/3 of the
-    // calendar's 9), so its agenda scrolls to keep 10/17's two items in view with one row after them:
+    // Agenda 58 cells wide: still one column. October's 8 items need more than its 6 rows, so its agenda
+    // scrolls to keep 10/17's two items in view with one row after them:
     // it starts at the 2nd item
     let mut app = agenda_app(Lang::En);
     assert_eq!(
@@ -985,16 +991,18 @@ fn clicking_an_item_selects_its_day() {
     monday_first(&mut app);
     app.screen = Rect::new(0, 0, 77, 24);
     draw_app(&mut app, 77, 24);
-    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 5)));
-    assert_eq!(date_at(&app, 75, 9), Some(date(2026, 10, 17)));
-    assert_eq!(date_at(&app, 47, 13), Some(date(2026, 11, 3)));
+    // October's agenda is scrolled one row (to keep 10/17's items and one row after them in view): its
+    // first row is the 2nd item (10/10)
+    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 10)));
+    assert_eq!(date_at(&app, 75, 8), Some(date(2026, 10, 17)));
+    assert_eq!(date_at(&app, 47, 11), Some(date(2026, 11, 3)));
     // Agenda rows without an item, and the header; on the
-    // left, the rows that exist only for items have no date
-    assert_eq!(date_at(&app, 47, 14), None);
+    // left, the row without dates under October's 5 weeks
+    assert_eq!(date_at(&app, 47, 12), None);
     assert_eq!(date_at(&app, 47, 2), None);
     assert_eq!(date_at(&app, 20, 9), None);
     // Which agenda item was clicked (in `App::agenda()` order)
-    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(0)));
+    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(1)));
     assert_eq!(click_at(&app, 20, 6), Some(Click::Day(date(2026, 10, 14))));
     // Wide, still one column (screen: see `the_agenda_stays_one_column_when_wide`, scrolled one row): a
     // row is one item all the way across, the 2nd item (10/10) at y 4, the 7th (10/18) at y 9
@@ -1009,7 +1017,7 @@ fn clicking_an_item_selects_its_day() {
 
 #[test]
 fn the_selected_day_and_its_items_stay_on_screen_with_tall_months() {
-    // In the sample task file some months are taller than their weeks (October has
+    // In the sample task file some months have more items than rows (October has
     // many items): keyboard in the calendar, day by day 120 days forward, 240 days
     // back; every draw checks: the selected day's brackets are visible on the
     // calendar; if that day has items, its first item is visible in the agenda
@@ -1075,18 +1083,19 @@ fn item_colors_follow_the_item() {
     // starts at x 59)
     assert_eq!(cell(44, 2), ("重", theme.text, false));
     assert_eq!(cell(59, 2), ("2", theme.text, false));
-    // 10/5 has an unfinished item: date and title in the normal color
-    assert_eq!(cell(45, 4), ("1", theme.text, false));
-    assert_eq!(cell(50, 4), ("P", theme.text, false));
+    // October's agenda starts at its 2nd item (scrolled one row to keep 10/17's items in view)
+    // 10/10 has an unfinished item: date and title in the normal color
+    assert_eq!(cell(44, 4), ("1", theme.text, false));
+    assert_eq!(cell(50, 4), ("F", theme.text, false));
     // 10/15's finished item: the whole line is gray (the date too), the title struck through
-    assert_eq!(cell(44, 6), ("1", theme.muted, false));
-    assert_eq!(cell(50, 6), ("F", theme.muted, true));
+    assert_eq!(cell(44, 5), ("1", theme.muted, false));
+    assert_eq!(cell(50, 5), ("F", theme.muted, true));
     // 10/17 is today and 10/18 a Sunday, but the line follows the item, not its day: the normal color;
     // the time is muted
-    assert_eq!(cell(50, 8), ("D", theme.text, false));
-    assert_eq!(cell(50, 9), ("0", theme.muted, false));
-    assert_eq!(cell(56, 9), ("C", theme.text, false));
-    assert_eq!(cell(56, 10), ("G", theme.text, false));
+    assert_eq!(cell(50, 7), ("D", theme.text, false));
+    assert_eq!(cell(50, 8), ("0", theme.muted, false));
+    assert_eq!(cell(56, 8), ("C", theme.text, false));
+    assert_eq!(cell(56, 9), ("G", theme.text, false));
 }
 
 #[test]
@@ -1106,11 +1115,11 @@ fn the_selected_week_row_has_a_background() {
     assert_eq!(bg(&terminal, 20, 7), Color::Reset);
     assert_eq!(bg(&terminal, 47, 6), Color::Reset);
     // The week that crosses months is split into two rows: with 10/31 selected, only the October half
-    // (y 8) gets the highlight, the November half (y 13) does not
+    // (y 8) gets the highlight, the November half (y 11) does not
     app.selected = date(2026, 10, 31);
     let terminal = draw_app(&mut app, 77, 24);
     assert_eq!(bg(&terminal, 20, 8), theme.selection);
-    assert_eq!(bg(&terminal, 20, 13), Color::Reset);
+    assert_eq!(bg(&terminal, 20, 11), Color::Reset);
 }
 
 #[test]
@@ -1127,24 +1136,24 @@ fn agenda_focus_highlights_the_chosen_item() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││  10/5 Pay the phone bill        │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/10 Farmers market            │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/15 Fix the login bug         │",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/16 17:30 Send the weekly upda│",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 Dinner with friends       │",
-            "│          │                             ││ 10/17 08:00 Coffee chat         │",
+            "│  10月 40 │                  1   2   3  ││ 10/10 Farmers market            │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/15 Fix the login bug         ┃",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/16 17:30 Send the weekly upda┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 Dinner with friends       ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 08:00 Coffee chat         ┃",
             "│          │                             ││ 10/18 07:00 Go hiking           │",
-            "│          │                             ││ 10/20 A really long title that j│",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
+            "│──────────┼─────────────────────────────││───────────────────── 還有 1 件 ─│",
             "│  11月 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3        │",
             "│       46 │  8   9  10  11  12  13  14  ││                                 │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                 │",
             "│       48 │ 22  23  24  25  26  27  28  ││                                 │",
             "│       49 │ 29  30                      ││                                 │",
+            "│          │                             ││                                 │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  12月 49 │          1   2   3   4   5  ││ 12/31 23:00 New Year's Eve count│",
             "│       50 │  6   7   8   9  10  11  12  ││                                 │",
             "│       51 │ 13  14  15  16  17  18  19  ││                                 │",
+            "│       52 │ 20  21  22  23  24  25  26  ││                                 │",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -1156,19 +1165,21 @@ fn agenda_focus_highlights_the_chosen_item() {
     assert_eq!(buffer[(0, 1)].fg, theme.line);
     // Its date keeps the line's color (no bracket in the selected color); the chosen item gets the
     // highlight across the whole column (x 43-75), the items above and below do not
+    // October's agenda is scrolled one row (the chosen item and one row after it in view): the chosen
+    // item is at y 8
     assert_eq!(
-        (buffer[(44, 9)].symbol(), buffer[(44, 9)].fg),
+        (buffer[(44, 8)].symbol(), buffer[(44, 8)].fg),
         ("1", theme.text)
     );
     // The second half of a wide (CJK) character is not sent to the terminal, so skip it (on a real
     // terminal the background covers both cells)
     let mut x = 43;
     while x <= 75 {
-        assert_eq!(buffer[(x, 9)].bg, theme.selection, "x {x}");
-        x += u16::try_from(Span::raw(buffer[(x, 9)].symbol()).width().max(1)).unwrap();
+        assert_eq!(buffer[(x, 8)].bg, theme.selection, "x {x}");
+        x += u16::try_from(Span::raw(buffer[(x, 8)].symbol()).width().max(1)).unwrap();
     }
-    assert_eq!(buffer[(47, 8)].bg, Color::Reset);
-    assert_eq!(buffer[(47, 10)].bg, Color::Reset);
+    assert_eq!(buffer[(47, 7)].bg, Color::Reset);
+    assert_eq!(buffer[(47, 9)].bg, Color::Reset);
 }
 
 #[test]
@@ -1215,10 +1226,9 @@ fn the_chosen_item_is_always_on_screen() {
 }
 
 #[test]
-fn a_capped_month_scrolls_inside_while_choosing_items() {
-    // 6 calendar rows → a month gets at most 3 rows, but at least its number of weeks (October has 5):
-    // only 5 of October's 8 items fit. Keyboard in the agenda, the 8th item chosen (10/20): October's
-    // agenda scrolls 3 rows, the calendar does not move
+fn a_busy_month_scrolls_inside_while_choosing_items() {
+    // A month has 6 rows: only 6 of October's 8 items fit. Keyboard in the agenda, the 8th item chosen
+    // (10/20): October's agenda scrolls 2 rows (to its end), the calendar does not move
     let mut app = agenda_app(Lang::ZhTw);
     app.screen = Rect::new(0, 0, 70, 12);
     app.focus = Focus::Agenda;
@@ -1232,24 +1242,24 @@ fn a_capped_month_scrolls_inside_while_choosing_items() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/20（二） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/16 17:30 Send the weekly upda│",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 Dinner with friends       │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││ 10/17 08:00 Coffee chat         ┃",
-            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││ 10/18 07:00 Go hiking           ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/20 A really long title that j┃",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
+            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly upda│",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││ 10/17 Dinner with friends       ┃",
+            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           ┃",
+            "│          │                             ││ 10/20 A really long title that j┃",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
     );
-    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 3)));
+    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 2)));
     assert_eq!(app.calendar_top, Some(0));
     // The scrollbar thumb has the same color as the border (keyboard in the agenda: focus color)
     let theme = Theme::default();
     let cell = &terminal.backend().buffer()[(76, 6)];
     assert_eq!((cell.symbol(), cell.fg), ("┃", theme.focus));
-    // Clicks match the screen: the agenda's first row is the 4th item (10/16 Send the weekly update)
-    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(3)));
+    // Clicks match the screen: the agenda's first row is the 3rd item (10/15 Fix the login bug)
+    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(2)));
     // Back to the 1st item (10/5): the agenda scrolls back to the top
     app.agenda_index = 0;
     app.selected = date(2026, 10, 5);
@@ -1259,7 +1269,7 @@ fn a_capped_month_scrolls_inside_while_choosing_items() {
 
 #[test]
 fn the_agenda_follows_the_calendar() {
-    // Keyboard in the calendar, only 5 of October's items fit: select 10/20, and the agenda scrolls until
+    // Keyboard in the calendar, only 6 of October's items fit: select 10/20, and the agenda scrolls until
     // the 10/20 item is visible; the calendar does not move
     let mut app = agenda_app(Lang::ZhTw);
     draw_app(&mut app, 77, 12);
@@ -1272,28 +1282,28 @@ fn the_agenda_follows_the_calendar() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/20（二） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/16 17:30 Send the weekly upda│",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 Dinner with friends       │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││ 10/17 08:00 Coffee chat         ┃",
-            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││ 10/18 07:00 Go hiking           ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/20 A really long title that j┃",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
+            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly upda│",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││ 10/17 Dinner with friends       ┃",
+            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           ┃",
+            "│          │                             ││ 10/20 A really long title that j┃",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
     );
-    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 3)));
+    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 2)));
     assert_eq!(app.calendar_top, Some(0));
     // That day's items get the highlight background (like
     // its week on the calendar); other days' items do not
     let buffer = terminal.backend().buffer();
     let theme = Theme::default();
-    assert_eq!(buffer[(47, 8)].bg, theme.selection);
-    assert_eq!(buffer[(47, 7)].bg, Color::Reset);
+    assert_eq!(buffer[(47, 9)].bg, theme.selection);
+    assert_eq!(buffer[(47, 8)].bg, Color::Reset);
     // Select 10/19, which has no items: the agenda does not scroll (no jumping up and down)
     app.selected = date(2026, 10, 19);
     draw_app(&mut app, 77, 12);
-    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 3)));
+    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 2)));
     // Select 10/5: the agenda scrolls back to the top
     app.selected = date(2026, 10, 5);
     draw_app(&mut app, 77, 12);
@@ -1302,22 +1312,23 @@ fn the_agenda_follows_the_calendar() {
 
 #[test]
 fn the_year_in_the_corner_is_the_top_weeks() {
-    // 6 calendar rows: select 12/28, then go one week down to 2027/1/4; the top of the screen is still
-    // the December week → the top-left corner shows 2026年
+    // 6 calendar rows: select 12/28, then 2027/1/1 (the January half of the same week, 3 rows down: past
+    // December's row without dates and the line); the top of the screen is still the December week → the
+    // top-left corner shows 2026年
     let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
     monday_first(&mut app);
     app.selected = date(2026, 12, 28);
     draw_app(&mut app, 42, 12);
-    app.selected = date(2027, 1, 4);
+    app.selected = date(2027, 1, 1);
     let rows = text_rows(draw_app(&mut app, 42, 12).backend().buffer());
     assert_eq!(rows[2], "│2026年 週 │ 一  二  三  四  五  六  日  │");
     assert_eq!(rows[4], "│       53 │ 28  29  30  31              │");
 }
 
 #[test]
-fn a_busy_month_stops_at_16_rows_on_a_tall_screen() {
-    // 50 × 41: the calendar has 35 rows, 2/3 of them is 23, but a month takes at most 16; October's 20
-    // items need 20, so October's block is rows 4 to 19 and the line under it is at y 20
+fn a_busy_month_keeps_six_rows_on_a_tall_screen() {
+    // 50 × 41: the calendar has 35 rows and October's 20 items would need 20, but a month takes 6 rows
+    // however tall the screen is: October's block is rows 4 to 9 and the line under it is at y 10
     let text: String = (1..=20)
         .map(|day| format!("- [ ] Item {day} @2026-10-{day:02}\n"))
         .collect();
@@ -1330,13 +1341,13 @@ fn a_busy_month_stops_at_16_rows_on_a_tall_screen() {
     let lines: Vec<usize> = (4..rows.len())
         .filter(|&y| rows[y].starts_with("│──────────┼"))
         .collect();
-    assert_eq!(lines.first(), Some(&20), "{rows:#?}");
+    assert_eq!(lines.first(), Some(&10), "{rows:#?}");
 }
 
 #[test]
-fn a_busy_month_takes_at_most_two_thirds() {
-    // Sample task file, 70 × 25: the calendar has 19 rows and October has many items → it
-    // takes 19 × 2 / 3 = 12 rows, and a few weeks of November show below
+fn a_busy_month_still_takes_six_rows() {
+    // Sample task file, 70 × 25: the calendar has 19 rows; October has many items but takes 6 rows
+    // like every month (5 weeks + 1 row without dates), and November shows below
     let mut app = App::new(
         Lang::ZhTw,
         date(2026, 10, 17),
@@ -1346,16 +1357,19 @@ fn a_busy_month_takes_at_most_two_thirds() {
     let body = &rows[4..rows.len() - 2];
     assert_eq!(body.len(), 19);
     let separator = body.iter().position(|row| row.contains('┼'));
-    assert_eq!(separator, Some(12));
-    assert!(body[13].contains("11月"));
+    assert_eq!(separator, Some(6));
+    let blank_week = &body[5];
+    assert!(blank_week.starts_with("│          │"), "{blank_week}");
+    assert!(body[7].contains("11月"));
 }
 
 #[test]
 fn a_hint_tells_how_many_more_items_a_month_has() {
-    // Just opened (today 10/17 selected), only 5 of October's items fit: the agenda scrolls 2 rows to
-    // show 10/17's items, and the line under October says 「還有 1 件」 (the 10/20 item)
+    // Just opened (today 10/17 selected), only 6 of October's items fit: the agenda scrolls 1 row to
+    // show 10/17's items and one row after them, and the line under October says 「還有 1 件」 (the 10/20
+    // item)
     let mut app = agenda_app(Lang::ZhTw);
-    let terminal = draw_app(&mut app, 77, 12);
+    let terminal = draw_app(&mut app, 77, 13);
     assert_eq!(
         text_rows(terminal.backend().buffer()),
         [
@@ -1363,11 +1377,12 @@ fn a_hint_tells_how_many_more_items_a_month_has() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly upda┃",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/17 Dinner with friends       ┃",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           │",
+            "│  10月 40 │                  1   2   3  ││ 10/10 Farmers market            │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/15 Fix the login bug         ┃",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/16 17:30 Send the weekly upda┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 Dinner with friends       ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 08:00 Coffee chat         ┃",
+            "│          │                             ││ 10/18 07:00 Go hiking           │",
             "│──────────┼─────────────────────────────││───────────────────── 還有 1 件 ─│",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
@@ -1378,15 +1393,15 @@ fn a_hint_tells_how_many_more_items_a_month_has() {
     let buffer = terminal.backend().buffer();
     let theme = Theme::default();
     assert_eq!(
-        (buffer[(65, 9)].symbol(), buffer[(65, 9)].fg),
+        (buffer[(65, 10)].symbol(), buffer[(65, 10)].fg),
         ("還", theme.muted)
     );
     assert_eq!(
-        (buffer[(47, 9)].symbol(), buffer[(47, 9)].fg),
+        (buffer[(47, 10)].symbol(), buffer[(47, 10)].fg),
         ("─", theme.line)
     );
     assert_eq!(
-        (buffer[(75, 9)].symbol(), buffer[(75, 9)].fg),
+        (buffer[(75, 10)].symbol(), buffer[(75, 10)].fg),
         ("─", theme.line)
     );
 }
@@ -1973,7 +1988,7 @@ fn a_notice_replaces_the_key_hints_until_the_next_key() {
 
 #[test]
 fn colors_by_role() {
-    let terminal = draw(Lang::ZhTw, 47, 27, date(2026, 10, 17));
+    let terminal = draw(Lang::ZhTw, 47, 29, date(2026, 10, 17));
     let buffer = terminal.backend().buffer();
     let theme = Theme::default();
     // The (x, y) cell: symbol, foreground color, whether it is bold
@@ -1987,10 +2002,10 @@ fn colors_by_role() {
     };
     // The key hints are muted, with a `|` in the dimmer line color between two groups (「 hjkl[] 移動 | Tab
     // 切換 | 」: h at x 1, the `|` at x 13 and 24)
-    assert_eq!(cell(1, 26), ("h", theme.muted, false));
-    assert_eq!(cell(13, 26), ("|", theme.line, false));
-    assert_eq!(cell(15, 26), ("T", theme.muted, false));
-    assert_eq!(cell(24, 26), ("|", theme.line, false));
+    assert_eq!(cell(1, 28), ("h", theme.muted, false));
+    assert_eq!(cell(13, 28), ("|", theme.line, false));
+    assert_eq!(cell(15, 28), ("T", theme.muted, false));
+    assert_eq!(cell(24, 28), ("|", theme.line, false));
     // Keyboard in the calendar: the calendar box's border uses the focus color
     assert_eq!(cell(0, 1), ("╭", theme.focus, false));
     // Header: weekdays in the normal text color, Sat and Sun in the weekend color, vertical line; weeks
@@ -2004,11 +2019,11 @@ fn colors_by_role() {
     assert_eq!(cell(11, 2), ("│", theme.line, false));
     // The line between months, the thick line between years
     assert_eq!(cell(11, 3), ("┼", theme.line, false));
-    assert_eq!(cell(5, 21), ("━", theme.year_line, false));
-    assert_eq!(cell(11, 21), ("┿", theme.year_line, false));
+    assert_eq!(cell(5, 24), ("━", theme.year_line, false));
+    assert_eq!(cell(11, 24), ("┿", theme.year_line, false));
     // Month (10月), January's year (2027年), week numbers
     assert_eq!(cell(3, 4), ("1", theme.label, false));
-    assert_eq!(cell(1, 22), ("2", theme.label, false));
+    assert_eq!(cell(1, 25), ("2", theme.label, false));
     // Week numbers: the selected week (42) bright, other weeks (41) dim
     assert_eq!(cell(8, 6), ("4", theme.week_number, false));
     assert_eq!(cell(8, 5), ("4", theme.week_number_dim, false));
@@ -2061,6 +2076,7 @@ fn multi_day_items_are_listed_once_per_month() {
             "│       42 │ 12  13  14  15  16⠂[17] 18  ││ 10/22 Buy gifts for the team    │",
             "│       43 │ 19  20⠂ 21⠂ 22⠒ 23⠂ 24⠂ 25⠂ ││ 10/28~11/3 Manager OOO          │",
             "│       44 │ 26  27  28⠂ 29⠂ 30⠂ 31⠂     ││                                 │",
+            "│          │                             ││                                 │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  11月 44 │                          1⠒ ││ 10/28~11/3 Manager OOO          │",
             "│       45 │  2⠂  3⠂  4   5   6   7   8  ││  11/1 Prepare the monthly report│",
@@ -2074,13 +2090,12 @@ fn multi_day_items_are_listed_once_per_month() {
             "│       51 │ 14  15  16  17  18  19  20  ││                                 │",
             "│       52 │ 21  22  23  24  25  26  27  ││                                 │",
             "│       53 │ 28  29  30⠂ 31⠂             ││                                 │",
+            "│          │                             ││                                 │",
             "│━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━││━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│",
             "│2027年  1 │                  1⠂  2⠂  3  ││ 12/30~1/2 09:00 New Year trip   │",
             "│   1月  2 │  4   5   6   7   8   9  10  ││                                 │",
             "│        3 │ 11  12  13  14  15  16  17  ││                                 │",
             "│        4 │ 18  19  20  21  22  23  24  ││                                 │",
-            "│        5 │ 25  26  27  28  29  30  31  ││                                 │",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -2129,18 +2144,18 @@ fn multi_day_items_are_listed_once_per_month() {
             "│       51 │ 14  15  16  17  18  19  20  ││                                 │",
             "│       52 │ 21  22  23  24  25  26  27  ││                                 │",
             "│       53 │ 28  29  30⠂ 31⠂             ││                                 │",
+            "│          │                             ││                                 │",
             "│━━━━━━━━━━┿━━━━━━━━━━━━━━━━━━━━━━━━━━━━━││━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━│",
             "│2027年  1 │                  1⠂  2⠂  3  ││ 12/30~1/2 09:00 New Year trip   │",
             "│   1月  2 │  4   5   6   7   8   9  10  ││                                 │",
             "│        3 │ 11  12  13  14  15  16  17  ││                                 │",
             "│        4 │ 18  19  20  21  22  23  24  ││                                 │",
             "│        5 │ 25  26  27  28  29  30  31  ││                                 │",
+            "│          │                             ││                                 │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│   2月  6 │  1   2   3   4   5   6   7  ││                                 │",
             "│        7 │  8   9  10  11  12  13  14  ││                                 │",
             "│        8 │ 15  16  17  18  19  20  21  ││                                 │",
-            "│        9 │ 22  23  24  25  26  27  28  ││                                 │",
-            "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
@@ -2274,9 +2289,15 @@ fn a_priority_colors_the_whole_line() {
     assert_eq!(color(buffer, "Call the").0, theme.priority_medium);
     assert_eq!(color(buffer, "Renew").0, theme.priority_low);
     assert_eq!(color(buffer, "Offsite").0, theme.priority_medium);
-    assert_eq!(color(buffer, "Halloween").0, theme.priority_high);
     assert_eq!(color(buffer, "Pay the").0, theme.muted);
     assert_eq!(color(buffer, "Old rel").0, theme.muted);
+    // Halloween is October's 7th item, below its 6 rows: select 10/31 so the agenda scrolls to it
+    app.selected = date(2026, 10, 31);
+    let terminal = draw_app(&mut app, 70, 23);
+    assert_eq!(
+        color(terminal.backend().buffer(), "Halloween").0,
+        theme.priority_high
+    );
     // The month grid (119 wide): cells and the multi-day bar (which keeps its background); November's
     // item too (other months are not grayed out)
     let mut app = month_app(Lang::En, date(2026, 10, 17), text);
@@ -2884,10 +2905,10 @@ fn weeks_start_on_monday_when_set() {
             "│       42 │ 12  13  14  15  16 [17] 18  │",
             "│       43 │ 19  20  21  22  23  24  25  │",
             "│       44 │ 26  27  28  29  30  31      │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│  11月 44 │                          1  │",
             "│       45 │  2   3   4   5   6   7   8  │",
-            "│       46 │  9  10  11  12  13  14  15  │",
             "╰────────────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆",
         ]
@@ -2982,10 +3003,10 @@ fn relative_week_numbers_in_both_layouts() {
             "│       42 │ 11  12  13  14  15  16 [17] │",
             "│        1 │ 18  19  20  21  22  23  24  │",
             "│        2 │ 25  26  27  28  29  30  31  │",
+            "│          │                             │",
             "│──────────┼─────────────────────────────│",
             "│  11月  3 │  1   2   3   4   5   6   7  │",
             "│        4 │  8   9  10  11  12  13  14  │",
-            "│        5 │ 15  16  17  18  19  20  21  │",
             "╰────────────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆",
         ]
@@ -5706,15 +5727,15 @@ fn the_agenda_shows_the_owner_and_the_body_mark_after_a_title() {
             "│   Oct 40 │                  1   2   3  ││  10/8 Design the schema [Sam] »    ┃",
             "│       41 │  4   5   6   7   8⠂  9  10  ││ 10/13 Fix the flaky login test [Pri┃",
             "│       42 │ 11  12  13⠂[14⠂]15⠂ 16⠖ 17⠖ ││ 10/14 🚧 Build the refund API [Sam]┃",
-            "│       43 │ 18  19⠂ 20  21  22  23  24  ││ 10/15 Write the integration tests  ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/16 14:00 Team demo              ┃",
+            "│       43 │ 18  19⠂ 20  21  22  23  24  ││ 10/15 Write the integration tests  │",
+            "│       44 │ 25  26  27  28  29  30  31  ││ 10/16 14:00 Team demo              │",
             "│          │                             ││ 10/16 Review the on-call runbook [K│",
-            "│          │                             ││ 10/16 Rotate the staging certificat│",
-            "│          │                             ││ 10/17 Move the nightly export job t│",
-            "│──────────┼─────────────────────────────││─────────────────────────── 3 more ─│",
+            "│──────────┼─────────────────────────────││─────────────────────────── 5 more ─│",
             "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
             "│       46 │  8   9  10  11  12  13  14  ││                                    │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                    │",
+            "│       48 │ 22  23  24  25  26  27  28  ││                                    │",
+            "│       49 │ 29  30                      ││                                    │",
             "╰────────────────────────────────────────╯╰────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
         ]
@@ -6041,16 +6062,16 @@ fn the_agenda_writes_each_calendars_short_name_after_the_date() {
             "│──────────┼─────────────────────────────││────────────────────────────────────────────────────│",
             "│   Oct 40 │                  1   2   3  ││ 10/12 API      🚧 Build the refund API »           ┃",
             "│       41 │  4   5   6   7   8   9  10  ││ 10/12 Website- Pick the fonts                      ┃",
-            "│       42 │ 11 [12⠶]13⠖ 14⠂ 15⠂ 16⠂ 17⠂ ││ 10/12 🎂🎃🦀🎂 Order the cake                      ┃",
-            "│       43 │ 18⠂ 19  20  21  22  23  24  ││ 10/12 Home     Water the plants                    ┃",
+            "│       42 │ 11 [12⠶]13⠖ 14⠂ 15⠂ 16⠂ 17⠂ ││ 10/12 🎂🎃🦀🎂 Order the cake                      │",
+            "│       43 │ 18⠂ 19  20  21  22  23  24  ││ 10/12 Home     Water the plants                    │",
             "│       44 │ 25  26  27  28  29  30  31  ││ 10/12 API      14:00 Fix the login bug [Sam]       │",
             "│          │                             ││ 10/13 API      Write the release notes             │",
-            "│          │                             ││ 10/13 Me       Renew the passport                  │",
-            "│          │                             ││ 10/13          Read the mail                       │",
-            "│──────────┼─────────────────────────────││─────────────────────────────────────────── 5 more ─│",
+            "│──────────┼─────────────────────────────││─────────────────────────────────────────── 7 more ─│",
             "│   Nov 45 │  1   2   3   4   5   6   7  ││                                                    │",
             "│       46 │  8   9  10  11  12  13  14  ││                                                    │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                                    │",
+            "│       48 │ 22  23  24  25  26  27  28  ││                                                    │",
+            "│       49 │ 29  30                      ││                                                    │",
             "╰────────────────────────────────────────╯╰────────────────────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
         ]
@@ -6118,24 +6139,24 @@ fn the_agenda_lists_a_days_numbered_items_first_with_their_number() {
             "╭────────────────────────────────────────╮╭────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda            Sat Oct 17, 2026 │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
-            "│   Oct 40 │                  1   2   3  ││ 10/17 1 🚧 Write the report        │",
-            "│       41 │  4   5   6   7   8   9  10  ││ 10/17 2 14:00 Ship the fix         │",
-            "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17 3 Reply to Amy               │",
+            "│   Oct 40 │                  1   2   3  ││ 10/17 1 🚧 Write the report        ┃",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/17 2 14:00 Ship the fix         ┃",
+            "│       42 │ 11  12  13  14  15  16 [17⠶]││ 10/17 3 Reply to Amy               ┃",
             "│       43 │ 18  19⠖ 20⠂ 21⠂ 22  23  24  ││ 10/17 10 20:00 Call mom            │",
             "│       44 │ 25  26  27  28  29  30  31  ││ 10/17 11 Buy milk                  │",
             "│          │                             ││ 10/17 08:30 Standup                │",
-            "│          │                             ││ 10/17 🚧 Read                      │",
-            "│          │                             ││ 10/17 09:00 Review PRs             │",
-            "│          │                             ││ 10/19 1 10:00 Plan the sprint      │",
-            "│          │                             ││ 10/19~21 2 Offsite                 │",
-            "│          │                             ││ 10/19 07:00 Run                    │",
-            "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "│──────────┼─────────────────────────────││─────────────────────────── 5 more ─│",
             "│   Nov 45 │  1   2   3   4   5   6   7  ││                                    │",
             "│       46 │  8   9  10  11  12  13  14  ││                                    │",
             "│       47 │ 15  16  17  18  19  20  21  ││                                    │",
             "│       48 │ 22  23  24  25  26  27  28  ││                                    │",
             "│       49 │ 29  30                      ││                                    │",
+            "│          │                             ││                                    │",
             "│──────────┼─────────────────────────────││────────────────────────────────────│",
+            "│   Dec 49 │          1   2   3   4   5  ││                                    │",
+            "│       50 │  6   7   8   9  10  11  12  ││                                    │",
+            "│       51 │ 13  14  15  16  17  18  19  ││                                    │",
+            "│       52 │ 20  21  22  23  24  25  26  ││                                    │",
             "╰────────────────────────────────────────╯╰────────────────────────────────────╯",
             " hjkl[] move | Tab pane | t today | s calendars | ? help | , settings | q quit",
         ]

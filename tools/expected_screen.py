@@ -549,10 +549,10 @@ def screen(lang, w, h, selected, first, skip, items, groups):
             rows.append((rule(m == 1), right, None, False))
         weeks = calendar.monthcalendar(y, m)
         month_items = [e for e in entries if (e[0].year, e[0].month) == (y, m)]
-        # Rows per column (no height limit), and the rows this block really gets
-        # (at most 2/3 of the calendar height and at most 16 rows, at least the number of weeks)
-        layout = max(len(weeks), -(-len(month_items) // n))
-        height = min(layout, max(len(weeks), min(body_h * 2 // 3, 16)))
+        # Rows per column (no height limit, at least the block's rows), and the rows this block really
+        # gets: always 6, the most weeks a month touches (fewer weeks: rows without dates at the bottom)
+        height = 6
+        layout = max(height, -(-len(month_items) // n))
         # How many rows the selected month's agenda is scrolled; other months start from the top
         offset = min(WINDOW, layout - height) if (y, m) == (selected.year, selected.month) else 0
         # After scrolling, how many items below are still out of view: count every column

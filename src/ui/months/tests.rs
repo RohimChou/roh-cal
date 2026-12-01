@@ -13,45 +13,45 @@ fn app_with(text: &str) -> App {
 
 #[test]
 fn row_numbers_count_from_this_month() {
-    // Today is in 2026/10: October's first row is row 0;
-    // with no items, each month's block = its weeks + 1 line (weeks start on Sunday: Sep, Oct, Nov and
-    // Dec have 5 weeks, Aug and Jan 6; counted with Python's calendar.monthcalendar)
+    // Today is in 2026/10: October's first row is row 0; each month's block = 6 rows + 1 line, whatever
+    // its weeks (weeks start on Sunday: Sep, Oct, Nov and Dec have 5 weeks, Aug and Jan 6; counted with
+    // Python's calendar.monthdayscalendar)
     let app = app_with("");
-    let months = Months::new(&app, 100);
+    let months = Months::new(&app);
     assert_eq!(months.block_start(date(2026, 10, 1)), 0);
-    assert_eq!(months.block_start(date(2026, 11, 20)), 6);
-    assert_eq!(months.block_start(date(2027, 1, 1)), 18);
-    assert_eq!(months.block_start(date(2027, 2, 1)), 25);
-    assert_eq!(months.block_start(date(2026, 9, 1)), -6);
-    assert_eq!(months.block_start(date(2026, 8, 1)), -13);
+    assert_eq!(months.block_start(date(2026, 11, 20)), 7);
+    assert_eq!(months.block_start(date(2027, 1, 1)), 21);
+    assert_eq!(months.block_start(date(2027, 2, 1)), 28);
+    assert_eq!(months.block_start(date(2026, 9, 1)), -7);
+    assert_eq!(months.block_start(date(2026, 8, 1)), -14);
     assert_eq!(months.row_of(date(2026, 10, 17)), 2);
-    assert_eq!(months.row_of(date(2026, 11, 7)), 6);
-    assert_eq!(months.row_of(date(2027, 1, 2)), 18);
-    assert_eq!(months.row_of(date(2027, 1, 3)), 19);
-    assert_eq!(months.row_of(date(2026, 9, 26)), -3);
-    // Each block's last row is the line: October's line is row 5, September's is row -1
-    assert_eq!(months.block_at(5), (date(2026, 10, 1), 0));
-    assert_eq!(months.block_at(6), (date(2026, 11, 1), 6));
-    assert_eq!(months.block_at(-1), (date(2026, 9, 1), -6));
-    assert_eq!(months.block_at(-6), (date(2026, 9, 1), -6));
-    assert_eq!(months.block_at(-7), (date(2026, 8, 1), -13));
+    assert_eq!(months.row_of(date(2026, 11, 7)), 7);
+    assert_eq!(months.row_of(date(2027, 1, 2)), 21);
+    assert_eq!(months.row_of(date(2027, 1, 3)), 22);
+    assert_eq!(months.row_of(date(2026, 9, 26)), -4);
+    // Each block's last row is the line: October's line is row 6, September's is row -1
+    assert_eq!(months.block_at(6), (date(2026, 10, 1), 0));
+    assert_eq!(months.block_at(7), (date(2026, 11, 1), 7));
+    assert_eq!(months.block_at(-1), (date(2026, 9, 1), -7));
+    assert_eq!(months.block_at(-7), (date(2026, 9, 1), -7));
+    assert_eq!(months.block_at(-8), (date(2026, 8, 1), -14));
 }
 
 #[test]
-fn months_grow_with_their_items() {
-    // October has 5 weeks and 7 items: 7 rows; September's item and the one with no date do not count
-    // toward October
+fn months_keep_six_rows_whatever_their_items() {
+    // October has 5 weeks: with 7 items, or none, it takes 6 rows + 1 line; September's item and the one
+    // with no date do not count toward October
     let text = (1..=7)
         .map(|day| format!("- [ ] x @2026-10-{day:02}\n"))
         .collect::<String>()
         + "- [ ] Pay September rent @2026-09-30\n- [ ] Organize the bookshelf\n";
     let app = app_with(&text);
-    let one = Months::new(&app, 100);
-    assert_eq!(one.month_items(date(2026, 10, 1)).len(), 7);
-    assert_eq!(one.block_height(date(2026, 10, 1)), 8);
-    assert_eq!(one.block_start(date(2026, 11, 1)), 8);
-    // The selected week is still among the month's top rows (11/7 is in November's first week)
-    assert_eq!(one.row_of(date(2026, 11, 7)), 8);
+    let busy = Months::new(&app);
+    assert_eq!(busy.month_items(date(2026, 10, 1)).len(), 7);
+    assert_eq!(busy.block_start(date(2026, 11, 1)), 7);
+    let empty_app = app_with("");
+    let empty = Months::new(&empty_app);
+    assert_eq!(empty.block_start(date(2026, 11, 1)), 7);
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn items_are_sorted_by_date_then_time_untimed_first() {
         "- b @2026-10-16 17:30\n- a @2026-10-16 09:00\n- c @2026-10-16\n- d @2026-10-15\n\
              - e @2026-10-16 09:00\n",
     );
-    let months = Months::new(&app, 100);
+    let months = Months::new(&app);
     let titles: Vec<&str> = months
         .month_items(date(2026, 10, 1))
         .iter()
@@ -77,18 +77,18 @@ fn each_row_holds_the_next_item() {
         .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
         .collect::<String>();
     let app = app_with(&text);
-    let months = Months::new(&app, 100);
-    let rows = months.rows(date(2026, 10, 1), 6);
-    let titles: Vec<&str> = rows[..5]
+    let months = Months::new(&app);
+    let rows = months.rows(date(2026, 10, 1), 7);
+    let titles: Vec<&str> = rows[..6]
         .iter()
         .map(|row| match row {
             Row::Week { item, .. } => item.map_or("", |entry| entry.item.title.as_str()),
-            Row::Separator { .. } => panic!("October's 5 week rows should have no line"),
+            Row::Separator { .. } => panic!("October's 6 rows should have no line"),
         })
         .collect();
-    assert_eq!(titles, ["1", "2", "3", "", ""]);
+    assert_eq!(titles, ["1", "2", "3", "", "", ""]);
     assert_eq!(
-        rows[5],
+        rows[6],
         Row::Separator {
             year: false,
             hidden: 0
@@ -110,56 +110,53 @@ fn shape(rows: &[Row]) -> String {
 }
 
 #[test]
-fn months_with_more_items_than_weeks_get_rows_without_dates() {
-    // October has 7 items → 5 weeks + 2 item-only rows; November has none → 5 weeks;
-    // December → 5 weeks; thick line at the new year;
-    // asking for 22 rows still lays out all of the last month, January (6 weeks)
+fn months_with_fewer_than_six_weeks_get_rows_without_dates() {
+    // October has 7 items, November none: both have 5 weeks + 1 row without dates; so does December;
+    // thick line at the new year; asking for 22 rows still lays out all of the last month, January
+    // (6 weeks, no row without dates); February 2026 has only 4 weeks → 2 rows without dates
     let text = (1..=7)
         .map(|day| format!("- [ ] x @2026-10-{day:02}\n"))
         .collect::<String>();
     let app = app_with(&text);
-    let months = Months::new(&app, 100);
+    let months = Months::new(&app);
     assert_eq!(
         shape(&months.rows(date(2026, 10, 1), 22)),
-        "wwwww..-wwwww-wwwww=wwwwww"
+        "wwwww.-wwwww.-wwwww.=wwwwww"
     );
+    assert_eq!(shape(&months.rows(date(2026, 2, 1), 6)), "wwww..");
 }
 
 #[test]
-fn months_are_capped_and_scroll_inside() {
-    // October with 20 items: 20 laid-out rows; at most 8 → the block has 8 rows,
-    // November starts at row 9
+fn busy_months_scroll_inside() {
+    // October with 20 items: 20 laid-out rows in a block of 6, November starts at row 7
     let text = (1..=20)
         .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
         .collect::<String>();
     let app = app_with(&text);
-    let mut months = Months::new(&app, 8);
-    assert_eq!(months.month_height(date(2026, 10, 1)), 8);
-    assert_eq!(months.block_start(date(2026, 11, 1)), 9);
-    // A cap below the week count: still at least the weeks (October has 5)
-    assert_eq!(Months::new(&app, 3).month_height(date(2026, 10, 1)), 5);
+    let mut months = Months::new(&app);
+    assert_eq!(months.block_start(date(2026, 11, 1)), 7);
     let agenda = app.agenda();
     let october = date(2026, 10, 1);
-    // To see the 15th item (laid out on row 14): the agenda scrolls to row 8, leaving 1 row below
-    assert_eq!(months.window_for(october, 0, &[agenda[14]]), 8);
+    // To see the 15th item (laid out on row 14): the agenda scrolls to row 10, leaving 1 row below
+    assert_eq!(months.window_for(october, 0, &[agenda[14]]), 10);
     // Already visible: no scroll; nothing to show: unchanged; at most until the last item touches
-    // the bottom (20 - 8 = 12)
-    assert_eq!(months.window_for(october, 8, &[agenda[10]]), 8);
-    assert_eq!(months.window_for(october, 8, &[]), 8);
-    assert_eq!(months.window_for(october, 50, &[]), 12);
+    // the bottom (20 - 6 = 14)
+    assert_eq!(months.window_for(october, 10, &[agenda[12]]), 10);
+    assert_eq!(months.window_for(october, 10, &[]), 10);
+    assert_eq!(months.window_for(october, 50, &[]), 14);
     // Scrolled 8 rows: October's first row shows the 9th item in the agenda; other months are not affected
     months.window = Some((october, 8));
-    let rows = months.rows(october, 9);
+    let rows = months.rows(october, 7);
     let Row::Week { item, .. } = &rows[0] else {
         panic!("the first row should be October");
     };
     assert_eq!(item.map(|entry| entry.item.title.as_str()), Some("9"));
-    // The line below October: 20 - 8 - 8 = 4 items are still hidden
+    // The line below October: 20 - 8 - 6 = 6 items are still hidden
     assert_eq!(
-        rows[8],
+        rows[6],
         Row::Separator {
             year: false,
-            hidden: 4
+            hidden: 6
         }
     );
 }
@@ -175,13 +172,13 @@ fn the_scrollbar_thumb_shows_how_much_and_where() {
     assert_eq!(thumb_rows(20, 8, 6), Some(2..5));
     // Many items: the thumb is at least 1 row
     assert_eq!(thumb_rows(100, 5, 95), Some(4..5));
-    // The laid-out rows carry the scrollbar too: October has 20 items, at most 8 rows, not scrolled
-    // → the first 3 rows are the thumb; November has no scrollbar
-    let text = (1..=20)
+    // The laid-out rows carry the scrollbar too: October has 12 items in 6 rows, not scrolled
+    // → thumb 6 × 6 / 12 = 3 rows at the top; November has no scrollbar
+    let text = (1..=12)
         .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
         .collect::<String>();
     let app = app_with(&text);
-    let months = Months::new(&app, 8);
+    let months = Months::new(&app);
     let thumbs: Vec<Option<bool>> = months
         .rows(date(2026, 10, 1), 10)
         .iter()
@@ -191,19 +188,19 @@ fn the_scrollbar_thumb_shows_how_much_and_where() {
         })
         .collect();
     assert_eq!(
-        &thumbs[..8],
-        [true, true, true, false, false, false, false, false].map(Some)
+        &thumbs[..6],
+        [true, true, true, false, false, false].map(Some)
     );
-    assert_eq!(thumbs[8], None);
+    assert_eq!(thumbs[6], None);
 }
 
 #[test]
 fn block_at_finds_the_month_of_every_row() {
     // Check from the other direction: each day's row maps back to its own month; 5 years each way
     // (one day every 3 days, so every weekday comes up)
-    // Uses the sample task file, where some months are taller than their weeks
+    // Uses the sample task file, where some months have more items than rows
     let app = app_with(include_str!("../../../testdata/tasks.md"));
-    let months = Months::new(&app, 100);
+    let months = Months::new(&app);
     let mut day = date(2021, 1, 1);
     while day < date(2032, 1, 1) {
         let (month, start) = months.block_at(months.row_of(day));

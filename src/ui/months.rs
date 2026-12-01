@@ -1,9 +1,8 @@
 //! Layout 1's layout math: how many rows each month takes, each row's number, and the scroll position
 //! (numbers only, no drawing)
 //!
-//! A month's block = the larger of its week count and its item count (one item per row), but at most
-//! `max_height` rows (never fewer than its weeks),
-//! plus the line after it; items that do not fit scroll on their own in that month's agenda (`window`).
+//! A month's block = `MONTH_ROWS` rows (one item per row) whatever its week and item count, plus the line
+//! after it; items that do not fit scroll on their own in that month's agenda (`window`).
 //! Every row has a number: the first row of today's month is row 0, going down 1, 2, 3…, going up -1, -2…
 
 use crate::{
@@ -14,6 +13,12 @@ use jiff::{
     ToSpan,
     civil::{Date, Weekday},
 };
+
+/// Rows in every month's block: 6, the most weeks a month touches, so every month is the same height
+/// (a month with fewer weeks has rows without dates at the bottom)
+const MONTH_ROWS: usize = 6;
+/// Rows in a month's block, plus the line after it
+const BLOCK_HEIGHT: i64 = MONTH_ROWS as i64 + 1;
 
 /// What the left column shows
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,13 +43,13 @@ pub enum Row<'a> {
     /// One row inside a month: the year / month on the left (may be absent), this week's days that belong
     /// to this month, one agenda item (may be absent), and the scrollbar on the right border
     ///
-    /// When a month has more items than weeks, the extra rows only have agenda items, and `days` is `None`;
+    /// A month with fewer than 6 weeks has rows without dates at the bottom (`days` is `None`);
     /// there is a scrollbar only when the month's items do not fit (the agenda has to scroll): `thumb` is
     /// `Some(true)` = this row is part of the scrollbar thumb
     Week {
         /// The year / month on the left (only on the month's first and second rows)
         label: Option<Label>,
-        /// This week's days that belong to this month; `None` on rows with only agenda items
+        /// This week's days that belong to this month; `None` on the rows after the month's last week
         days: Option<WeekRow>,
         /// The agenda item on this row (`None` when there is none)
         item: Option<Entry<'a>>,
@@ -54,8 +59,8 @@ pub enum Row<'a> {
     },
 }
 
-/// Data for the layout: which month holds row 0, the dated items (sorted by date and time), the most rows
-/// per month, and where the agenda is scrolled to
+/// Data for the layout: which month holds row 0, the dated items (sorted by date and time), and where the
+/// agenda is scrolled to
 pub struct Months<'a> {
     /// The month that holds row 0 (today's month)
     origin: Date,
@@ -63,22 +68,19 @@ pub struct Months<'a> {
     first: Weekday,
     /// Every agenda line (`App::agenda()`), sorted by the day it is listed on, then time
     items: Vec<Entry<'a>>,
-    /// The most rows a month can take (if fewer than the month's weeks, the week count wins)
-    max_height: usize,
     /// Where the agenda is scrolled: (the 1st of which month, which laid-out row is at the top of that
     /// month's agenda); other months start from their first row
     pub window: Option<(Date, usize)>,
 }
 
 impl<'a> Months<'a> {
-    /// Lays out from `app`: today's month is row 0, a month takes at most `max_height` rows; the agenda's
-    /// scroll position follows `app.agenda_window`
-    pub fn new(app: &'a App, max_height: usize) -> Self {
+    /// Lays out from `app`: today's month is row 0; the agenda's scroll position follows
+    /// `app.agenda_window`
+    pub fn new(app: &'a App) -> Self {
         Self {
             origin: app.today,
             first: app.first_day_of_week(),
             items: app.agenda(),
-            max_height,
             window: None,
         }
     }
@@ -102,31 +104,18 @@ impl<'a> Months<'a> {
             .collect()
     }
 
-    /// How many rows this month's layout needs (no cap): the larger of the week count and the item count
+    /// How many rows this month's agenda needs (no cap): its item count, but at least the block's rows
     fn layout_height(&self, month: Date) -> usize {
-        let weeks = calendar::month_rows(month, self.first).len();
-        weeks.max(self.month_items(month).len())
-    }
-
-    /// Rows in a month's block (not counting the line after it): the layout rows, but at most `max_height`
-    /// (never fewer than its weeks)
-    fn month_height(&self, month: Date) -> usize {
-        let weeks = calendar::month_rows(month, self.first).len();
-        self.layout_height(month).min(weeks.max(self.max_height))
+        self.month_items(month).len().max(MONTH_ROWS)
     }
 
     /// Which row `month`'s agenda is scrolled to: the selected month follows `window`, other months start
     /// at 0; at most until the last row touches the bottom of the block
     fn offset(&self, month: Date) -> usize {
-        let max = self.layout_height(month) - self.month_height(month);
+        let max = self.layout_height(month) - MONTH_ROWS;
         self.window
             .filter(|(window_month, _)| *window_month == month.first_of_month())
             .map_or(0, |(_, offset)| offset.min(max))
-    }
-
-    /// Rows in a month's block, plus the line after it
-    fn block_height(&self, month: Date) -> i64 {
-        i64::try_from(self.month_height(month)).unwrap_or(0) + 1
     }
 
     /// The row number of the first row of `month`'s block
@@ -136,12 +125,12 @@ impl<'a> Months<'a> {
         let month = month.first_of_month();
         // Forward: add up the height of each month before it; backward: subtract them
         while current < month {
-            start += self.block_height(current);
+            start += BLOCK_HEIGHT;
             current = current.saturating_add(1.month());
         }
         while current > month {
             current = current.saturating_sub(1.month());
-            start -= self.block_height(current);
+            start -= BLOCK_HEIGHT;
         }
         start
     }
@@ -163,10 +152,10 @@ impl<'a> Months<'a> {
         let mut start = 0;
         while row < start {
             month = month.saturating_sub(1.month());
-            start -= self.block_height(month);
+            start -= BLOCK_HEIGHT;
         }
-        while row >= start + self.block_height(month) {
-            start += self.block_height(month);
+        while row >= start + BLOCK_HEIGHT {
+            start += BLOCK_HEIGHT;
             month = month.saturating_add(1.month());
         }
         (month, start)
@@ -190,11 +179,11 @@ impl<'a> Months<'a> {
             let weeks = calendar::month_rows(month, self.first);
             let items = self.month_items(month);
             let offset = self.offset(month);
-            let thumb = thumb_rows(self.layout_height(month), self.month_height(month), offset);
+            let thumb = thumb_rows(self.layout_height(month), MONTH_ROWS, offset);
             // January: the year on the first row and the month on the second;
             // other months only have the month on the first row
             let january = month.month() == 1;
-            for i in 0..self.month_height(month) {
+            for i in 0..MONTH_ROWS {
                 let label = match (january, i) {
                     (true, 0) => Some(Label::Year),
                     (true, 1) | (false, 0) => Some(Label::Month),
@@ -216,7 +205,7 @@ impl<'a> Months<'a> {
     /// How many of `month`'s agenda items are still hidden below after scrolling
     fn hidden_below(&self, month: Date) -> usize {
         // The row after the last visible row
-        let end = self.offset(month) + self.month_height(month);
+        let end = self.offset(month) + MONTH_ROWS;
         self.month_items(month).len().saturating_sub(end)
     }
 
@@ -237,7 +226,7 @@ impl<'a> Months<'a> {
     /// fit, favor the top one
     pub fn window_for(&self, month: Date, previous: usize, targets: &[Entry]) -> usize {
         let month = month.first_of_month();
-        let height = i64::try_from(self.month_height(month)).unwrap_or(0);
+        let height = i64::try_from(MONTH_ROWS).unwrap_or(0);
         let max = i64::try_from(self.layout_height(month)).unwrap_or(0) - height;
         let previous = i64::try_from(previous).unwrap_or(0).min(max);
         let rows: Vec<i64> = targets
@@ -270,7 +259,7 @@ impl<'a> Months<'a> {
         for (month, row) in targets.iter().filter_map(|&entry| self.layout_row(entry)) {
             // Which row of the block that item is drawn on (items scrolled out of the agenda do not count)
             let shown = row.checked_sub(self.offset(month));
-            if let Some(shown) = shown.filter(|&shown| shown < self.month_height(month)) {
+            if let Some(shown) = shown.filter(|&shown| shown < MONTH_ROWS) {
                 rows.push(self.block_start(month) + i64::try_from(shown).unwrap_or(0));
             }
         }

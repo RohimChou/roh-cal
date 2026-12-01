@@ -47,20 +47,6 @@ fn first_day(days: &WeekRow) -> Option<Date> {
     days.iter().flatten().next().copied()
 }
 
-/// The largest share of the calendar height one month may take (at least its week count), so the months
-/// below stay visible: (numerator, denominator) = 2/3
-const MAX_MONTH_SHARE: (u16, u16) = (2, 3);
-/// The most rows one month takes however tall the terminal is (at least its week count); a busy month's
-/// agenda scrolls inside it
-const MAX_MONTH_ROWS: usize = 16;
-
-/// The most rows one month takes: `MAX_MONTH_SHARE` of the calendar height, at most `MAX_MONTH_ROWS`
-fn max_month_height(body: Rect) -> usize {
-    let (numerator, denominator) = MAX_MONTH_SHARE;
-    let share = usize::from(body.height) * usize::from(numerator) / usize::from(denominator);
-    share.min(MAX_MONTH_ROWS)
-}
-
 /// Draws the calendar box on the left (`calendar`) and the agenda on the right (`agenda`)
 ///
 /// First scroll the agenda within the selected month (stored in `app.agenda_window`), then scroll the
@@ -68,11 +54,10 @@ fn max_month_height(body: Rect) -> usize {
 pub fn render(frame: &mut Frame, calendar: Rect, agenda: Rect, app: &mut App) {
     let [calendar_header, calendar_rule, calendar_body] = inner_areas(calendar);
     let [agenda_header, agenda_rule, agenda_body] = inner_areas(agenda);
-    let max_height = max_month_height(calendar_body);
     // `app` gets changed, so compute these first (`Months` borrows `app.items`, and Rust does not allow
     // changing something while it is borrowed for reading)
     let (top, window) = {
-        let mut months = Months::new(app, max_height);
+        let mut months = Months::new(app);
         let month = app.selected.first_of_month();
         // Agenda items that must be visible: keyboard on the agenda = the chosen item; on the calendar =
         // the selected day's items
@@ -105,7 +90,7 @@ pub fn render(frame: &mut Frame, calendar: Rect, agenda: Rect, app: &mut App) {
     app.agenda_window = Some(window);
     // Read-only from here on
     let app = &*app;
-    let mut months = Months::new(app, max_height);
+    let mut months = Months::new(app);
     months.window = app.agenda_window;
     let texts = app.lang.texts();
     let theme = &app.theme;
@@ -240,13 +225,13 @@ pub(super) fn inner_areas(area: Rect) -> [Rect; 3] {
 pub fn click_at(calendar: Rect, agenda: Rect, app: &App, column: u16, row: u16) -> Option<Click> {
     let [_, _, calendar_body] = inner_areas(calendar);
     let [_, _, agenda_body] = inner_areas(agenda);
-    let mut months = Months::new(app, max_month_height(calendar_body));
+    let mut months = Months::new(app);
     months.window = app.agenda_window;
     let position = Position::new(column, row);
     // Every row on screen, same as when drawing (including the agenda's scroll); both boxes' rows line up
     let rows = months.visible_rows(app.calendar_top?, usize::from(calendar_body.height));
     if calendar_body.contains(position) {
-        // Which row was clicked (lines between months and item-only rows have no dates)
+        // Which row was clicked (lines between months and the rows after a month's last week have no dates)
         let Row::Week {
             days: Some(days), ..
         } = rows.get(usize::from(row - calendar_body.y))?
@@ -310,7 +295,7 @@ pub(super) fn header_cells(app: &App, year: Date) -> [Line<'static>; 4] {
 }
 
 /// One row of the calendar box: year / month on the left, week number, │, 7 days (`DAY_WIDTH` cells per day,
-/// dates right-aligned); item-only rows draw only │
+/// dates right-aligned); the rows after a month's last week draw only │
 ///
 /// If the selected day is in this row: the week number is bright and the whole row gets the
 /// `selection` background; other rows have a dimmer week number
@@ -659,16 +644,6 @@ fn render_cells(frame: &mut Frame, area: Rect, cells: [Line; 4]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_month_takes_two_thirds_of_the_height_but_at_most_16_rows() {
-        let body = |height| Rect::new(0, 0, 40, height);
-        // 2/3 rounded down: 18 → 12, 24 → 16; taller ones stop at 16
-        assert_eq!(max_month_height(body(18)), 12);
-        assert_eq!(max_month_height(body(24)), 16);
-        assert_eq!(max_month_height(body(25)), 16);
-        assert_eq!(max_month_height(body(60)), 16);
-    }
 
     #[test]
     fn dots_stack_up_to_four() {
