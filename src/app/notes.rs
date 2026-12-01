@@ -4,7 +4,7 @@
 //! Obsidian) are read back in while nothing typed is waiting to be saved
 
 use super::{App, Focus, Notice};
-use crate::files;
+use crate::{files, ui};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::style::{Modifier, Style};
 use ratatui_textarea::{CursorMove, DataCursor, TextArea, WrapMode};
@@ -194,6 +194,24 @@ impl App {
         if self.focus != Focus::Notes {
             self.save_notes();
         }
+    }
+
+    /// A left click at (`column`, `row`) on the notes box: the keyboard goes to the notes, and on the text the
+    /// cursor goes where it was clicked (a selection is let go)
+    pub(super) fn click_notes(&mut self, column: u16, row: u16) {
+        self.focus = Focus::Notes;
+        if let Some((line, character)) = ui::notes_text_at(self, column, row) {
+            let to_u16 = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
+            let text_area = &mut self.notes.text_area;
+            text_area.cancel_selection();
+            text_area.move_cursor(CursorMove::Jump(to_u16(line), to_u16(character)));
+        }
+    }
+
+    /// The wheel while the notes have the keyboard: the text scrolls a row down (`step` = 1) / up (-1); the
+    /// cursor stays on screen
+    pub(super) fn scroll_notes(&mut self, step: i8) {
+        self.notes.text_area.scroll((i16::from(step), 0));
     }
 
     /// Saves the notes if anything typed is waiting; a failure is said on the bottom row (and it is tried

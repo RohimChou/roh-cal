@@ -1483,6 +1483,13 @@ impl App {
                 self.focus = Focus::Day;
                 self.click_day(mouse.column, mouse.row, Instant::now());
             }
+            // The day page's notes: the keyboard goes there, the cursor where it was clicked
+            MouseEventKind::Down(MouseButton::Left)
+                if ui::side_overlay(self).is_none()
+                    && ui::notes_area(self).contains(Position::new(mouse.column, mouse.row)) =>
+            {
+                self.click_notes(mouse.column, mouse.row);
+            }
             // Layout 2's popup is open: click items in it, a click outside closes it
             MouseEventKind::Down(MouseButton::Left)
                 if self.focus == Focus::Day && self.view != View::Day =>
@@ -1651,7 +1658,7 @@ impl App {
 
     /// Wheel down (`step` = 1) / up (-1): moves a week when the keyboard is on layout 1's calendar or the
     /// week view (layout 2's only scrolls, `scroll_month`), one item in the agenda, the tasks page, or the popup, and one calendar
-    /// in the side menu
+    /// in the side menu; scrolls the notes a row
     fn scroll(&mut self, step: i8) {
         match self.focus {
             Focus::Calendar if self.view == View::Month => self.scroll_month(step),
@@ -1661,7 +1668,7 @@ impl App {
             Focus::Tasks => self.choose_task(isize::from(step)),
             Focus::Day => self.choose_day(isize::from(step)),
             Focus::Cell => self.choose_next_cell(i64::from(step)),
-            Focus::Notes => {}
+            Focus::Notes => self.scroll_notes(step),
         }
     }
 

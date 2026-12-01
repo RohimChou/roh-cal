@@ -75,6 +75,19 @@ fn day_bounds(app: &App) -> Rect {
     }
 }
 
+/// Where the day page's notes box is (nothing on another view)
+pub fn notes_area(app: &App) -> Rect {
+    match app.view {
+        View::Day => areas(app.screen, app).notes,
+        View::Planner | View::Month | View::Tasks | View::Week => Rect::default(),
+    }
+}
+
+/// Which place in the notes' text a click at (`column`, `row`) points at (see `notes::text_at`)
+pub fn notes_text_at(app: &App, column: u16, row: u16) -> Option<(usize, usize)> {
+    notes::text_at(app, notes_area(app), column, row)
+}
+
 /// Where layout 2's day popup (that day's items) is on screen (so a mouse click outside it can close it)
 pub fn day_area(app: &App) -> Rect {
     day::area(app, day_bounds(app))

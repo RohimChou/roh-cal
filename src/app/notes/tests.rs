@@ -201,3 +201,72 @@ fn tab_on_the_day_page_goes_list_notes_side_menu() {
     press(&mut app, KeyCode::BackTab);
     assert_eq!(app.focus, Focus::Notes);
 }
+
+/// The day page on an 80 × 10 screen with `text` in the notes: the notes box at x 40-79, y 1-8, its text
+/// at x 42-77, y 2-7
+fn day_page_with_notes(text: &str) -> App {
+    let mut app = App::new(Lang::En, date(2026, 10, 17), Vec::new());
+    app.screen = Rect::new(0, 0, 80, 10);
+    app.notes = Notes::with_text(None, text.to_string());
+    press(&mut app, KeyCode::Char('5'));
+    app
+}
+
+/// Draws `app` once (the text box records its scroll while drawing, as in the main loop)
+fn draw(app: &mut App) {
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::TestBackend::new(80, 10)).expect("terminal");
+    terminal
+        .draw(|frame| crate::ui::render(frame, app))
+        .expect("draw");
+}
+
+#[test]
+fn clicking_the_notes_puts_the_cursor_there() {
+    use crate::test_utils::mouse;
+    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    let click = MouseEventKind::Down(MouseButton::Left);
+    let mut app = day_page_with_notes("first line\nsecond");
+    draw(&mut app);
+    // On 「second」's 「o」 (x 42 + 3, y 2 + 1): the keyboard goes to the notes, the cursor before that character
+    mouse(&mut app, click, 45, 3);
+    assert_eq!(app.focus, Focus::Notes);
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(1, 3));
+    // Right of a line's end: its end; below the last line: on the last line
+    mouse(&mut app, click, 70, 2);
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(0, 10));
+    mouse(&mut app, click, 44, 6);
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(1, 2));
+    // On the border: the keyboard comes in, the cursor stays
+    app.focus = Focus::Day;
+    mouse(&mut app, click, 40, 3);
+    assert_eq!(app.focus, Focus::Notes);
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(1, 2));
+    // A click on the day's list takes the keyboard back there
+    mouse(&mut app, click, 5, 3);
+    assert_eq!(app.focus, Focus::Day);
+}
+
+#[test]
+fn the_wheel_scrolls_the_notes_while_they_have_the_keyboard() {
+    // 30 lines, 6 rows on screen. Keyboard on the list: the wheel moves the list's choice, the notes stay
+    use crate::test_utils::mouse;
+    use ratatui::crossterm::event::MouseEventKind;
+    let text: Vec<String> = (0..30).map(|line| line.to_string()).collect();
+    let mut app = day_page_with_notes(&text.join("\n"));
+    draw(&mut app);
+    mouse(&mut app, MouseEventKind::ScrollDown, 60, 4);
+    draw(&mut app);
+    assert_eq!(app.notes.text_area.scroll_offset(), (0, 0));
+    // In the notes: three rows down, one back up. The cursor stays on screen: on line 0, it is pushed to the
+    // top line 3; back up, line 3 is still on screen, so it stays
+    app.focus = Focus::Notes;
+    for _ in 0..3 {
+        mouse(&mut app, MouseEventKind::ScrollDown, 60, 4);
+    }
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(3, 0));
+    mouse(&mut app, MouseEventKind::ScrollUp, 60, 4);
+    draw(&mut app);
+    assert_eq!(app.notes.text_area.scroll_offset(), (2, 0));
+    assert_eq!(app.notes.text_area.cursor(), DataCursor(3, 0));
+}

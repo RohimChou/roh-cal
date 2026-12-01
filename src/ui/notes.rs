@@ -17,6 +17,23 @@ pub fn text_area(area: Rect) -> Rect {
     Block::bordered().inner(area).inner(Margin::new(1, 0))
 }
 
+/// Which place in the text a click at (`column`, `row`) points at, as (line, character): the character
+/// drawn there, counting the wrapped rows and the scroll; right of a line's end, its end; below the last
+/// line, the last line. `None` outside the text's area (on the border, in the blank cell beside it)
+pub fn text_at(app: &App, area: Rect, column: u16, row: u16) -> Option<(usize, usize)> {
+    let inner = text_area(area);
+    if !inner.contains(Position::new(column, row)) {
+        return None;
+    }
+    let notes = &app.notes.text_area;
+    let (top, left) = notes.scroll_offset();
+    let spot = notes.screen_to_data(
+        usize::from(row - inner.y + top),
+        usize::from(column - inner.x + left),
+    );
+    Some((spot.0, spot.1))
+}
+
 /// Draws the notes box on `area` (the day page's right half): a rounded border, in the focus color while
 /// the notes have the keyboard, titled 「 筆記 」; on the bottom border's right, 「還沒存」 while something
 /// typed waits to be saved, 「已存」 once the file is there. The text wraps at the box's width; while empty, a
