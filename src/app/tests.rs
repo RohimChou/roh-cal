@@ -1405,6 +1405,54 @@ fn number_keys_switch_layouts() {
 }
 
 #[test]
+fn the_next_start_opens_on_the_layout_last_used() {
+    let dir = crate::files::test_dir("last-view");
+    let file = dir.join("roh-cal").join("last-view");
+    let written = || std::fs::read_to_string(&file).expect("last-view file");
+    let next_start = || {
+        let mut app = app_with(ITEMS);
+        app.restore_view(Some(file.clone()));
+        app
+    };
+    // No file yet (not even its folder): layout 1, and nothing is written until a switch
+    let mut app = next_start();
+    assert_eq!((app.view, app.focus), (View::Planner, Focus::Calendar));
+    assert!(!file.exists());
+    // Every switch is written, `Esc` from the day page back to layout 1 too
+    press(&mut app, KeyCode::Char('5'));
+    assert_eq!(written(), "day\n");
+    press(&mut app, KeyCode::Esc);
+    assert_eq!(written(), "calendar\n");
+    // The next start is on that layout as if its number key were pressed: the keyboard in its main pane,
+    // and in layout 2 today's week (Sat 10/17: from Sun 10/11) on row 2
+    press(&mut app, KeyCode::Char('2'));
+    assert_eq!(written(), "month\n");
+    let next = next_start();
+    assert_eq!(
+        (next.view, next.focus, next.month_top),
+        (View::Month, Focus::Calendar, Some(date(2026, 10, 4)))
+    );
+    for (key, view, focus) in [
+        ('1', View::Planner, Focus::Calendar),
+        ('3', View::Tasks, Focus::Tasks),
+        ('4', View::Week, Focus::Calendar),
+        ('5', View::Day, Focus::Day),
+    ] {
+        press(&mut app, KeyCode::Char(key));
+        let next = next_start();
+        assert_eq!((next.view, next.focus), (view, focus), "{key}");
+    }
+    // Left with the keyboard in the notes (or another pane): only the layout is kept, so the day page opens
+    // on its list
+    press(&mut app, KeyCode::Tab);
+    assert_eq!(app.focus, Focus::Notes);
+    assert_eq!(next_start().focus, Focus::Day);
+    // A file that names no layout (edited by hand): layout 1
+    std::fs::write(&file, "planner\n").expect("write the file");
+    assert_eq!(next_start().view, View::Planner);
+}
+
+#[test]
 fn t_and_brackets_scroll_only_the_layout_shown() {
     // Layout 2 scrolled by hand (9/28 on top); in layout 1, `t` (10/17 already selected) leaves it alone, so
     // back in layout 2 it is where it was

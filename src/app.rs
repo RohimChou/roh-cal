@@ -28,6 +28,7 @@ pub use write::Notice;
 use crate::{
     calendar, clipboard,
     config::{self, CalendarListSettings, DayPageSettings, Settings},
+    files,
     tasks::{Heading, HeadingLine, Item, Kind, Warning},
     texts::Lang,
     theme::Theme,
@@ -134,6 +135,33 @@ pub enum View {
     /// Day page (`5`): the selected day's items on the left (the day popup's list, always open, so its keys
     /// work there: `h` / `l` another day), notes on the right
     Day,
+}
+
+impl View {
+    /// Every view, in the order of their number keys
+    const ALL: [View; 5] = [
+        View::Planner,
+        View::Month,
+        View::Tasks,
+        View::Week,
+        View::Day,
+    ];
+
+    /// Its name in the last-view file (`paths::last_view_file`): the English tab names
+    fn name(self) -> &'static str {
+        match self {
+            View::Planner => "calendar",
+            View::Month => "month",
+            View::Tasks => "tasks",
+            View::Week => "week",
+            View::Day => "day",
+        }
+    }
+
+    /// The view named `name` (as `name` writes it); `None` for anything else
+    fn from_name(name: &str) -> Option<View> {
+        View::ALL.into_iter().find(|view| view.name() == name)
+    }
 }
 
 /// How a layout was left for another one (`App::set_view`)
@@ -468,6 +496,9 @@ pub struct App {
     /// Where the marker that the intro has played is (`paths::splash_seen_file`): resetting all settings
     /// deletes it, so the intro plays again on the next start; `None` = no marker (tests, or no HOME)
     pub splash_marker: Option<PathBuf>,
+    /// Where the view roh-cal was last on is kept (`restore_view`), written on every switch; `None` = not
+    /// kept (tests, or no HOME)
+    last_view_file: Option<PathBuf>,
     /// Terminal size (updated before each draw); needed to map mouse click positions
     pub screen: Rect,
     /// Where the task file is (checking and editing write back to it); `None` = no task file (tests), no writes
@@ -553,6 +584,7 @@ impl App {
             settings: Settings::default(),
             config_path: None,
             splash_marker: None,
+            last_view_file: None,
             screen: Rect::default(),
             tasks_path: None,
             notes: Notes::default(),
@@ -1725,8 +1757,14 @@ impl App {
     /// keyboard (e.g. the same agenda item chosen) and the scroll stays. Otherwise (the first time, or another
     /// day selected since in the other layout) the keyboard goes to its main pane and it scrolls to the
     /// selected day: layout 1's calendar puts its month on top, layout 2 its week on row 2. The side menu
-    /// keeps the keyboard (so no popup opens)
+    /// keeps the keyboard (so no popup opens). The new layout is kept for the next start (`restore_view`)
     fn set_view(&mut self, view: View) {
+        if view != self.view
+            && let Some(file) = &self.last_view_file
+        {
+            // Not worth a notice when it cannot be written: the next start is on layout 1, as before
+            let _ = files::write_atomically(file, &format!("{}\n", view.name()));
+        }
         // The side menu is the same in every layout: a layout left from it comes back on its main pane
         let focus = match self.focus {
             Focus::Side => self.home_focus(),
@@ -1785,6 +1823,20 @@ impl App {
             }
             _ => {}
         }
+    }
+
+    /// At start: switches to the layout roh-cal was last on, kept in `file` (`paths::last_view_file`), as if
+    /// its number key were pressed (the keyboard in its main pane, today selected); with no file, or one that
+    /// names no layout, it stays on layout 1. From then on every switch is written to `file`
+    pub fn restore_view(&mut self, file: Option<PathBuf>) {
+        let last = file
+            .as_deref()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .and_then(|text| View::from_name(text.trim()));
+        if let Some(view) = last {
+            self.set_view(view);
+        }
+        self.last_view_file = file;
     }
 
     /// `t`: selects today and scrolls to it: layout 1's calendar puts today's month on top, layout 2 today's

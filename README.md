@@ -103,6 +103,8 @@ The top row is a tab bar: the views and their keys, the shown one lit; click a t
 
 Views 1, 2 and 4 share the selected day, except that a view left with its popup open comes back on that day with the popup; a view left with the same day selected as now keeps its chosen item and scroll too.
 
+roh-cal opens on the view you last switched to, with today selected and the keyboard in its main pane (the calendar, the tasks page, the day page's list); `~/.local/state/roh-cal/last-view` (`$XDG_STATE_HOME` respected) remembers it.
+
 A terminal at least 120 columns wide also shows the calendar list on the left; narrower, `s` calls it up.
 
 ## Command-line options

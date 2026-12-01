@@ -52,6 +52,16 @@ pub fn splash_seen_file() -> Option<PathBuf> {
     )
 }
 
+/// The view roh-cal was last on (`App::restore_view`): `$XDG_STATE_HOME/roh-cal/last-view`, or
+/// `~/.local/state/roh-cal/last-view` if unset (state, like `splash_seen_file`)
+pub fn last_view_file() -> Option<PathBuf> {
+    Some(
+        xdg_dir("XDG_STATE_HOME", ".local/state")?
+            .join("roh-cal")
+            .join("last-view"),
+    )
+}
+
 /// How the help page writes `path`, and whether the file is there. The path is where the file really is:
 /// symlinks followed (the same file roh-cal writes to), a relative `--tasks` path made absolute, the home
 /// folder written as `~`

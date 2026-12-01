@@ -98,6 +98,9 @@ fn main() -> Result<()> {
         if !app.warnings.is_empty() {
             app.notice = Some(Notice::Mistakes(app.warnings.len()));
         }
+        // Open on the layout last used (after the settings: layout 2's week on row 2 needs the week's first
+        // day), and keep each switch for next time
+        app.restore_view(paths::last_view_file());
         // The intro plays on the first start of each week (only the very first one with `weekly_intro =
         // false`), and with every --sample; resetting all settings deletes the marker, so it plays again on
         // the next start
