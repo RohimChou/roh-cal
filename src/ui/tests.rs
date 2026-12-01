@@ -4848,8 +4848,9 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
         .map(|item| item.title.as_str())
         .collect();
     assert_eq!(titles, ["Book flights", "Compare prices", "Fly out"]);
-    // Not grouped: the same tree after the calendar column (each item's calendar in front; blank for the
-    // parent), the chosen one's path on the bottom border
+    // Not grouped: the same tree after the calendar column, the calendar written once for each family, on
+    // its top line (the parent's, its title where a check box would be); its subtasks leave the column
+    // blank. The chosen one's path on the bottom border
     app.settings.day_popup.by_calendar = false;
     let terminal = draw_app(&mut app, 80, 25);
     assert_eq!(
@@ -4857,9 +4858,9 @@ fn the_day_popup_lists_subtasks_under_their_parent() {
         [
             "╭ ‹ Sat Oct 17, 2026 › ─ 3 open / 0 done ╮",
             "│                                        │",
-            "│       Plan the trip                    │",
-            "│  Trip   ◌\u{a0}09:00 Book flights           │",
-            "│  Trip     ◌\u{a0}Compare prices             │",
+            "│  Trip Plan the trip                    │",
+            "│         ◌\u{a0}09:00 Book flights           │",
+            "│           ◌\u{a0}Compare prices             │",
             "│  Trip ◌\u{a0}07:40 Fly out                  │",
             "│                                        │",
             "╰ Trip ─────────────────── ◌\u{a0}By calendar ╯",
@@ -6628,4 +6629,31 @@ fn the_day_popup_lights_the_chosen_subtasks_gray_parents_too() {
             theme.selection
         ]
     );
+}
+
+#[test]
+fn a_wrapped_gray_parent_keeps_its_calendar_on_its_first_line() {
+    // Not grouped, 40 × 20 (too narrow for the blank cells beside the items): the parent's long title wraps;
+    // its first line starts with the calendar 「Trip」, the next one is blank there and goes on under the title
+    let text = "# Trip\n- [ ] Plan the summer trip to the lake with everyone\n  \
+                - [ ] Book flights @2026-10-17 09:00\n";
+    let mut app = month_app(Lang::En, date(2026, 10, 17), text);
+    app.settings.day_popup.by_calendar = false;
+    app.screen = Rect::new(0, 0, 40, 20);
+    app.focus = Focus::Day;
+    let terminal = draw_app(&mut app, 40, 20);
+    let rows = area_rows(terminal.backend().buffer(), day_area(&app));
+    let first = rows
+        .iter()
+        .position(|row| row.contains("Plan the"))
+        .expect("the parent");
+    assert!(rows[first].starts_with("│ Trip Plan the "), "{rows:#?}");
+    let title_at = rows[first].find("Plan").expect("title");
+    let next = &rows[first + 1];
+    assert_eq!(
+        next[..title_at].trim_start_matches('│').trim(),
+        "",
+        "{rows:#?}"
+    );
+    assert_ne!(&next[title_at..title_at + 1], " ", "{rows:#?}");
 }

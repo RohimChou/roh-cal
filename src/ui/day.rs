@@ -171,13 +171,18 @@ fn tag_width(column: usize) -> usize {
 }
 
 /// An item's cells in the calendar column, `column` cells wide: a blank cell, then its `calendar_tag` in the
-/// time's color and blanks up to the column's width, e.g. 「 API     」; all blanks for an item without one.
+/// time's color and blanks up to the column's width, e.g. 「 API     」; all blanks for an item without one,
+/// and for a subtask: the top of its family (its outermost parent, always listed above it) writes it once.
 /// `None` without a column
 fn tag_span(item: &Item, column: usize, app: &App) -> Option<Span<'static>> {
     if column == 0 {
         return None;
     }
-    let tag = calendar_tag(item).unwrap_or_default();
+    let tag = if item.depth > 0 {
+        ""
+    } else {
+        calendar_tag(item).unwrap_or_default()
+    };
     let pad = column.saturating_sub(Span::raw(tag).width());
     Some(Span::styled(
         format!(" {tag}{}", " ".repeat(pad)),
@@ -321,31 +326,35 @@ fn indent(item: &Item, app: &App) -> usize {
     levels + 2 * calendar_names(item).len()
 }
 
-/// A parent not on the day (`DayEntry::on_day` is false), over its subtasks: only its title, gray, starting
-/// where its check box would (its cells in the calendar `column` stay blank), e.g. 「   Plan the trip」
+/// A parent not on the day (`DayEntry::on_day` is false), over its subtasks: its calendar in the calendar
+/// `column` like an item's (`tag_span`: the outermost one writes it for the family), then only its title,
+/// gray, starting where its check box would, e.g. 「 Trip Plan the trip」
 fn parent_line(item: &Item, app: &App, column: usize) -> Line<'static> {
-    Line::from(vec![
-        Span::raw(" ".repeat(tag_width(column) + 1 + indent(item, app))),
-        Span::styled(item.title.clone(), Style::new().fg(app.theme.muted)),
-    ])
+    let mut spans: Vec<Span<'static>> = tag_span(item, column, app).into_iter().collect();
+    spans.push(Span::raw(" ".repeat(1 + indent(item, app))));
+    spans.push(Span::styled(
+        item.title.clone(),
+        Style::new().fg(app.theme.muted),
+    ));
+    Line::from(spans)
 }
 
 /// `parent_line` at `width` cells (one blank cell kept at the end): a title that does not fit wraps onto the
 /// next lines, under the title
 fn parent_lines(item: &Item, app: &App, width: u16, column: usize) -> Vec<Line<'static>> {
     let mut spans = parent_line(item, app, column).spans;
-    // The first span is the indent, the rest the title
-    let title = spans.split_off(1);
-    let prefix_width = Line::from(spans).width();
+    // The last span is the title, the ones before it the calendar and the indent
+    let title = spans.split_off(spans.len() - 1);
+    let prefix_width = Line::from(spans.clone()).width();
     let room = usize::from(width).saturating_sub(prefix_width + 1);
+    // The first line keeps the calendar; the next ones start under the title
+    let blank = vec![Span::raw(" ".repeat(prefix_width))];
     wrap(&title, room)
         .into_iter()
-        .map(|line| {
-            Line::from(
-                std::iter::once(Span::raw(" ".repeat(prefix_width)))
-                    .chain(line)
-                    .collect::<Vec<_>>(),
-            )
+        .enumerate()
+        .map(|(index, line)| {
+            let prefix = if index == 0 { &spans } else { &blank };
+            Line::from(prefix.iter().cloned().chain(line).collect::<Vec<_>>())
         })
         .collect()
 }
