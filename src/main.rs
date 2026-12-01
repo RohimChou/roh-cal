@@ -24,7 +24,10 @@ use color_eyre::{
     Result,
     eyre::{OptionExt, WrapErr},
 };
-use jiff::{Zoned, civil::Date};
+use jiff::{
+    Zoned,
+    civil::{Date, Weekday},
+};
 use ratatui::crossterm::{
     event::{DisableMouseCapture, EnableMouseCapture},
     execute,
@@ -86,10 +89,10 @@ fn main() -> Result<()> {
         if !app.warnings.is_empty() {
             app.notice = Some(Notice::Mistakes(app.warnings.len()));
         }
-        // The intro plays the very first time, and with every --sample; resetting all settings deletes the
-        // marker, so it plays again on the next start
+        // The intro plays on the first start of each week, and with every --sample; resetting all settings
+        // deletes the marker, so it plays again on the next start
         let marker = paths::splash_seen_file();
-        if plays_intro(sample, marker.as_deref()) {
+        if plays_intro(sample, marker.as_deref(), today, app.first_day_of_week()) {
             app.play_splash();
         }
         app.splash_marker = marker;
@@ -109,26 +112,31 @@ fn load_tasks(path: &Path, required: bool) -> Result<String> {
     }
 }
 
-/// Whether the intro plays this run: the very first time (`first_run`), and with every `--sample` (`sample`),
-/// a fresh start like its task file
-fn plays_intro(sample: bool, marker: Option<&Path>) -> bool {
-    // `first_run` comes first, so the marker is written either way: a first run with --sample counts as the
-    // first, and the next run without it does not play
-    first_run(marker) || sample
+/// Whether the intro plays this run (`today`, weeks start on `first`): on the first run of the week
+/// (`due_this_week`), and with every `--sample` (`sample`), a fresh start like its task file
+fn plays_intro(sample: bool, marker: Option<&Path>, today: Date, first: Weekday) -> bool {
+    // `due_this_week` comes first, so the marker is written either way: a run with --sample counts as this
+    // week's, and the next run without it does not play
+    due_this_week(marker, today, first) || sample
 }
 
-/// Whether this is the very first run: the marker file `marker` (`paths::splash_seen_file`) is not there yet.
-/// It is written right away, so the next run is not the first (if it cannot be written, the next run counts
-/// as the first again). Without a marker path (no HOME) it is never the first: there is nowhere to remember
-/// it, and it would play every time
-fn first_run(marker: Option<&Path>) -> bool {
+/// Whether the intro has not played yet this week (the week of `today`, starting on `first`): the marker
+/// file `marker` (`paths::splash_seen_file`) holds the date it last played, and is missing, cannot be read as
+/// a date (e.g. an empty marker from older versions) or is from before this week's first day. Today's date is
+/// written right away, so the next run this week does not play (if it cannot be written, the next run plays
+/// again). Without a marker path (no HOME) it never plays: there is nowhere to remember it, and it would play
+/// every time
+fn due_this_week(marker: Option<&Path>, today: Date, first: Weekday) -> bool {
     let Some(marker) = marker else {
         return false;
     };
-    if marker.exists() {
+    let last = std::fs::read_to_string(marker)
+        .ok()
+        .and_then(|text| text.trim().parse::<Date>().ok());
+    if last.is_some_and(|last| last >= calendar::week_start(today, first)) {
         return false;
     }
-    let _ = files::write_atomically(marker, "");
+    let _ = files::write_atomically(marker, &format!("{today}\n"));
     true
 }
 
@@ -316,40 +324,54 @@ mod tests {
     }
 
     #[test]
-    fn only_the_very_first_run_is_the_first() {
-        let dir = files::test_dir("first-run");
+    fn the_intro_is_due_once_a_week() {
+        use jiff::civil::{Weekday, date};
+        let dir = files::test_dir("weekly-intro");
         let marker = dir.join("roh-cal").join("splash-seen");
-        // No marker yet (not even its folder): the first run, and the marker is written
-        assert!(first_run(Some(&marker)));
-        assert!(marker.exists());
-        // From then on, never again
-        assert!(!first_run(Some(&marker)));
-        assert!(!first_run(Some(&marker)));
-        // The marker deleted: the first run again
+        let due = |today, first| due_this_week(Some(&marker), today, first);
+        let written = || std::fs::read_to_string(&marker).expect("marker");
+        // No marker yet (not even its folder): due, and today's date is written (2026-12-01 is a Tuesday)
+        assert!(due(date(2026, 12, 1), Weekday::Sunday));
+        assert_eq!(written(), "2026-12-01\n");
+        // Again the same day, or later that week (Saturday 12/5): not due
+        assert!(!due(date(2026, 12, 1), Weekday::Sunday));
+        assert!(!due(date(2026, 12, 5), Weekday::Sunday));
+        // Sunday 12/6 starts a new week: due again
+        assert!(due(date(2026, 12, 6), Weekday::Sunday));
+        assert_eq!(written(), "2026-12-06\n");
+        // Monday 12/7: still the same week when weeks start on Sunday, a new one when they start on Monday
+        assert!(!due(date(2026, 12, 7), Weekday::Sunday));
+        assert!(due(date(2026, 12, 7), Weekday::Monday));
+        // An empty marker (older versions wrote one) or a deleted one: due
+        std::fs::write(&marker, "").expect("empty marker");
+        assert!(due(date(2026, 12, 7), Weekday::Monday));
         std::fs::remove_file(&marker).expect("delete the marker");
-        assert!(first_run(Some(&marker)));
+        assert!(due(date(2026, 12, 7), Weekday::Monday));
         // No place for a marker (no HOME): never
-        assert!(!first_run(None));
+        assert!(!due_this_week(None, date(2026, 12, 7), Weekday::Monday));
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 
     #[test]
     fn every_sample_plays_the_intro_too() {
+        use jiff::civil::{Weekday, date};
         let dir = files::test_dir("sample-intro");
         let marker = dir.join("roh-cal").join("splash-seen");
-        // The first run plays it
-        assert!(plays_intro(false, Some(&marker)));
-        // From then on only --sample does, every time
-        assert!(!plays_intro(false, Some(&marker)));
-        assert!(plays_intro(true, Some(&marker)));
-        assert!(plays_intro(true, Some(&marker)));
-        assert!(!plays_intro(false, Some(&marker)));
-        // A first run with --sample writes the marker too: the next run without it does not play
+        let plays =
+            |sample, marker| plays_intro(sample, marker, date(2026, 12, 1), Weekday::Sunday);
+        // The first run of the week plays it
+        assert!(plays(false, Some(&marker)));
+        // From then on this week only --sample does, every time
+        assert!(!plays(false, Some(&marker)));
+        assert!(plays(true, Some(&marker)));
+        assert!(plays(true, Some(&marker)));
+        assert!(!plays(false, Some(&marker)));
+        // A first run of the week with --sample writes the marker too: the next run without it does not play
         std::fs::remove_file(&marker).expect("delete the marker");
-        assert!(plays_intro(true, Some(&marker)));
-        assert!(!plays_intro(false, Some(&marker)));
+        assert!(plays(true, Some(&marker)));
+        assert!(!plays(false, Some(&marker)));
         // No place for a marker (no HOME): only --sample
-        assert!(plays_intro(true, None) && !plays_intro(false, None));
+        assert!(plays(true, None) && !plays(false, None));
         std::fs::remove_dir_all(&dir).expect("clean up");
     }
 

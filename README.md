@@ -56,7 +56,7 @@ Try it with the built-in sample task file:
 roh-cal --sample
 ```
 
-The very first time (and with every `--sample`), it opens with a 5.5-second intro (any key skips it); `~/.local/state/roh-cal/splash-seen` (`$XDG_STATE_HOME` respected) remembers it has played; resetting all settings (`,` then `R` `y`) plays it again on the next start. Every `--sample` starts from a fresh copy with its dates moved to this week, so check off, edit and delete as you like. Press `?` for the keys, `2` and `3` for the other views, `q` to quit. Without `--tasks`, roh-cal reads `~/.local/share/roh-cal/tasks.md`. A task file looks like this:
+On the first start of each week (and with every `--sample`), it opens with a 5.5-second intro (any key skips it); `~/.local/state/roh-cal/splash-seen` (`$XDG_STATE_HOME` respected) remembers the date it last played; resetting all settings (`,` then `R` `y`) plays it again on the next start. Every `--sample` starts from a fresh copy with its dates moved to this week, so check off, edit and delete as you like. Press `?` for the keys, `2` and `3` for the other views, `q` to quit. Without `--tasks`, roh-cal reads `~/.local/share/roh-cal/tasks.md`. A task file looks like this:
 
 ```markdown
 # Work

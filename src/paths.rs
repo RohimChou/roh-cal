@@ -34,8 +34,9 @@ pub fn sample_file() -> Option<PathBuf> {
     )
 }
 
-/// Marker that the intro has played (it plays only on the very first run): `$XDG_STATE_HOME/roh-cal/splash-seen`,
-/// or `~/.local/state/roh-cal/splash-seen` if unset (state: kept between runs, nothing worth backing up)
+/// Marker of when the intro last played (the date; it plays on the first run of each week):
+/// `$XDG_STATE_HOME/roh-cal/splash-seen`, or `~/.local/state/roh-cal/splash-seen` if unset (state: kept between
+/// runs, nothing worth backing up)
 pub fn splash_seen_file() -> Option<PathBuf> {
     Some(
         xdg_dir("XDG_STATE_HOME", ".local/state")?
