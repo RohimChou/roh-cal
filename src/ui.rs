@@ -98,6 +98,11 @@ pub fn help_area(app: &App, full: bool) -> Rect {
     help::area(app, app.screen, full)
 }
 
+/// Whether (`column`, `row`) is on the help page's intro hint (`i`, see `help::intro_hint_at`)
+pub fn help_intro_at(app: &App, full: bool, column: u16, row: u16) -> bool {
+    help::intro_hint_at(app, app.screen, full, column, row)
+}
+
 /// Which file path character on the help page (`help`) is at (`column`, `row`) (see `help::text_at`)
 pub fn help_text_at(app: &App, help: Help, column: u16, row: u16, clamp: bool) -> Option<TextSpot> {
     help::text_at(app, app.screen, help, column, row, clamp)

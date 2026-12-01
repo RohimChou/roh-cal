@@ -194,6 +194,8 @@ pub struct HelpPage {
     pub full_title: &'static str,
     /// The full version's key hints on the bottom border
     pub full_hint: &'static str,
+    /// The last key hint on the bottom border of both versions: `i` (or a click on it) replays the intro
+    pub intro_hint: &'static str,
     /// Name of the block at the top of both versions that says where the task file and config file are
     pub files: &'static str,
     /// The label in front of the task file's path
@@ -281,6 +283,7 @@ const EN: Texts = Texts {
         short_hint: "?/Tab all keys  q/Esc close",
         full_title: "all keys, gray: not here",
         full_hint: "Tab keys for here  ?/q/Esc close",
+        intro_hint: "i intro",
         files: "Files",
         task_file: "Tasks",
         config_file: "Config",
@@ -571,6 +574,7 @@ const ZH_TW: Texts = Texts {
         short_hint: "?/Tab 全部按鍵  q/Esc 關閉",
         full_title: "全部按鍵，灰的這裡用不到",
         full_hint: "Tab 這裡的按鍵  ?/q/Esc 關閉",
+        intro_hint: "i 開場動畫",
         files: "檔案",
         task_file: "任務檔",
         config_file: "設定檔",

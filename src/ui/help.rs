@@ -19,6 +19,7 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Clear, Padding, Paragraph},
 };
+use std::ops::Range;
 
 /// Minimum gap between a key and its description (key column width = longest key in both columns + this)
 const KEY_GAP: usize = 3;
@@ -213,14 +214,11 @@ fn layout(app: &App, screen: Rect, full: bool) -> (Vec<Line<'static>>, Rect, Vec
 fn border_lines(app: &App, full: bool) -> (Line<'static>, Line<'static>) {
     let theme = &app.theme;
     let texts = app.lang.texts();
-    let (title, hint) = if full {
-        (texts.help.full_title.to_string(), texts.help.full_hint)
+    let title = if full {
+        texts.help.full_title.to_string()
     } else {
         let place = texts.help_place(app.focus);
-        (
-            format!("{} ∙ {place}", texts.help.short_title),
-            texts.help.short_hint,
-        )
+        format!("{} ∙ {place}", texts.help.short_title)
     };
     let title = Line::from(vec![
         Span::raw(" "),
@@ -230,7 +228,39 @@ fn border_lines(app: &App, full: bool) -> (Line<'static>, Line<'static>) {
         ),
         Span::styled(format!(" ∙ {title} "), Style::new().fg(theme.muted)),
     ]);
-    (title, super::border_hints(app, hint))
+    (title, bottom_hints(app, full).0)
+}
+
+/// The bottom border's key hints: the version's (`short_hint` / `full_hint`), then `intro_hint` last, split
+/// by `|` like the other boxes' (`border_hints`); also returns which cells of the line (counted from its left
+/// end) the intro hint takes
+fn bottom_hints(app: &App, full: bool) -> (Line<'static>, Range<usize>) {
+    let help = app.lang.texts().help;
+    let hint = if full {
+        help.full_hint
+    } else {
+        help.short_hint
+    };
+    let mut spans = vec![Span::raw(" ")];
+    spans.extend(super::hint_spans(app, hint));
+    spans.push(super::hint_separator(app));
+    let start = Line::from(spans.clone()).width();
+    let intro = Span::styled(help.intro_hint, Style::new().fg(app.theme.muted));
+    let end = start + intro.width();
+    spans.extend([intro, Span::raw(" ")]);
+    (Line::from(spans), start..end)
+}
+
+/// Whether (`column`, `row`) is on the intro hint (`i`) on the help box's bottom border (`full` version, on
+/// `screen`)
+pub fn intro_hint_at(app: &App, screen: Rect, full: bool, column: u16, row: u16) -> bool {
+    let area = area(app, screen, full);
+    let (_, cells) = bottom_hints(app, full);
+    // The bottom border's text starts one cell in, after the corner
+    let Some(x) = column.checked_sub(area.x + 1) else {
+        return false;
+    };
+    row + 1 == area.bottom() && cells.contains(&usize::from(x))
 }
 
 /// How wide the key column is, equally wide in both columns: the longest key in either column + `KEY_GAP`

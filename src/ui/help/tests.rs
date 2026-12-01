@@ -66,7 +66,7 @@ fn short_page_puts_two_columns_in_the_middle_of_the_screen() {
             "│                                ,       設定          │",
             "│                                q       離開          │",
             "│                                                      │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─────────────────────────╯",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ────────────╯",
         ]
     );
     // Colors: the border is lit (keyboard focus is here); section names, keys and descriptions each have
@@ -108,7 +108,7 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│    u        復原                  ,        設定          │",
             "│    o        編輯器                q        離開          │",
             "│                                                          │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─────────────────────────────╯",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ────────────────╯",
         ]
     );
     let (_, rows, _) = draw_in(Focus::Side, Lang::ZhTw, 70, 23, Help::default());
@@ -131,7 +131,7 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│                                   ,        設定          │",
             "│                                   q        離開          │",
             "│                                                          │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─────────────────────────────╯",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ────────────────╯",
         ]
     );
     let (_, rows, _) = draw_in(Focus::Agenda, Lang::ZhTw, 70, 23, Help::default());
@@ -154,7 +154,7 @@ fn short_page_lists_the_keys_for_where_the_keyboard_is() {
             "│                                  ,       設定          │",
             "│                                  q       離開          │",
             "│                                                        │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ───────────────────────────╯",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ──────────────╯",
         ]
     );
     let (_, rows, _) = draw_in(Focus::Day, Lang::ZhTw, 70, 23, Help::default());
@@ -175,34 +175,34 @@ fn a_narrow_screen_stacks_the_columns() {
     // 44 cells cannot fit two columns (left 27 + 1 + right 23 + border 2 = 53): the right column goes below
     // the left one, with a blank line between
     let (area, rows, _) = draw(Lang::ZhTw, 44, 30, Help::default());
-    assert_eq!(area, Rect::new(6, 3, 32, 24));
+    assert_eq!(area, Rect::new(0, 3, 44, 24));
     assert_eq!(
         rows,
         [
-            "╭ roh-cal ∙ 按鍵 ∙ 月曆 ───────╮",
-            "│                              │",
-            "│  月曆                        │",
-            "│    hjkl    移動              │",
-            "│    [ / ]   上個月 / 下個月   │",
-            "│    t       今天              │",
-            "│    Enter   那天的事          │",
-            "│    a       在那天新增        │",
-            "│                              │",
-            "│  畫面                        │",
-            "│    1       月曆 + 事項       │",
-            "│    2       大月曆            │",
-            "│    3       任務頁            │",
-            "│    4       週                │",
-            "│    s       日曆清單          │",
-            "│    .       隱藏做完的        │",
-            "│    Tab     換框              │",
-            "│                              │",
-            "│  系統                        │",
-            "│    ?       說明              │",
-            "│    ,       設定              │",
-            "│    q       離開              │",
-            "│                              │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─╯",
+            "╭ roh-cal ∙ 按鍵 ∙ 月曆 ───────────────────╮",
+            "│                                          │",
+            "│  月曆                                    │",
+            "│    hjkl    移動                          │",
+            "│    [ / ]   上個月 / 下個月               │",
+            "│    t       今天                          │",
+            "│    Enter   那天的事                      │",
+            "│    a       在那天新增                    │",
+            "│                                          │",
+            "│  畫面                                    │",
+            "│    1       月曆 + 事項                   │",
+            "│    2       大月曆                        │",
+            "│    3       任務頁                        │",
+            "│    4       週                            │",
+            "│    s       日曆清單                      │",
+            "│    .       隱藏做完的                    │",
+            "│    Tab     換框                          │",
+            "│                                          │",
+            "│  系統                                    │",
+            "│    ?       說明                          │",
+            "│    ,       設定                          │",
+            "│    q       離開                          │",
+            "│                                          │",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ╯",
         ]
     );
 }
@@ -254,7 +254,7 @@ fn files_are_listed_on_top_of_the_keys() {
             "│                                ,       設定          │",
             "│                                q       離開          │",
             "│                                                      │",
-            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 ─────────────────────────╯",
+            "╰ ?/Tab 全部按鍵 | q/Esc 關閉 | i 開場動畫 ────────────╯",
         ]
     );
     // Colors like a section: block name, labels like keys, the path in text color (its next line too), the
@@ -283,25 +283,28 @@ fn files_are_listed_on_top_of_the_keys() {
 
 #[test]
 fn a_part_of_a_path_wider_than_the_keys_widens_the_box_just_enough() {
-    // Expected box computed by the same separate Python script: 50 cells is too narrow for two columns, so
-    // the keys stack as in `a_narrow_screen_stacks_the_columns` (30 cells inside); after the label there is
-    // room for 30 − 3 − 13 = 14 cells, but the last part 「tasks.md（還沒建立）」 is 20 (the note stays with
-    // the file name), so the lines take 20 and the box widens to 13 + 20 + 3 = 36 inside. No config file
-    // path (no HOME): no line for it
-    let app = app_with_files(Some("/nonexistent/roh-cal/tasks.md"), None);
-    let (area, rows, _) = draw_app(app, 50, 30, Help::default());
-    assert_eq!(area, Rect::new(6, 1, 38, 29));
+    // 52 cells is too narrow for two columns (53), so the keys stack as in
+    // `a_narrow_screen_stacks_the_columns` (42 cells inside, set by the bottom border's hints); after the label
+    // there is room for 42 − 3 − 13 = 26 cells, but the middle part 「a-folder-name-that-is-30-wide/」 is 30, so the lines take 30
+    // and the box widens to 13 + 30 + 3 = 46 inside (the note stays with the file name). No config file path
+    // (no HOME): no line for it
+    let app = app_with_files(
+        Some("/nonexistent/a-folder-name-that-is-30-wide/tasks.md"),
+        None,
+    );
+    let (area, rows, _) = draw_app(app, 52, 30, Help::default());
+    assert_eq!(area, Rect::new(2, 1, 48, 29));
     assert_eq!(
         rows[..8],
         [
-            "╭ roh-cal ∙ 按鍵 ∙ 月曆 ─────────────╮",
-            "│                                    │",
-            "│  檔案                              │",
-            "│    任務檔   /nonexistent/          │",
-            "│             roh-cal/               │",
-            "│             tasks.md（還沒建立）   │",
-            "│                                    │",
-            "│  月曆                              │",
+            "╭ roh-cal ∙ 按鍵 ∙ 月曆 ───────────────────────╮",
+            "│                                              │",
+            "│  檔案                                        │",
+            "│    任務檔   /nonexistent/                    │",
+            "│             a-folder-name-that-is-30-wide/   │",
+            "│             tasks.md（還沒建立）             │",
+            "│                                              │",
+            "│  月曆                                        │",
         ]
     );
 }
@@ -382,7 +385,7 @@ fn a_short_screen_scrolls_with_a_bar_on_the_right_border() {
     // 44 × 20: one column of 18 lines; the box is at most 20 tall and holds 16 lines → can scroll 2 lines;
     // the scrollbar is drawn on the right border
     let (area, rows, _) = draw(Lang::ZhTw, 44, 20, Help::default());
-    assert_eq!(area, Rect::new(6, 0, 32, 20));
+    assert_eq!(area, Rect::new(0, 0, 44, 20));
     let bar = |rows: &[String]| -> Vec<usize> {
         rows.iter()
             .enumerate()
@@ -392,7 +395,7 @@ fn a_short_screen_scrolls_with_a_bar_on_the_right_border() {
     };
     // At the top: the first section name is visible and the scrollbar is at the top
     // (starting on the row below the rounded corner)
-    assert_eq!(rows[2], "│  月曆                        ┃");
+    assert_eq!(rows[2], "│  月曆                                    ┃");
     assert_eq!(bar(&rows).first(), Some(&1));
     // Scrolled to the bottom (overscrolling also stops at the last page): the last key is visible and
     // the scrollbar is at the bottom
@@ -514,4 +517,44 @@ fn full_page_grays_out_the_sections_that_do_not_work_here() {
         "{}",
         rows[0]
     );
+}
+
+#[test]
+fn i_or_a_click_on_its_hint_replays_the_intro() {
+    use crate::test_utils::{mouse, press};
+    use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
+    // The short page at 70 × 23 (screen: see `short_page_puts_two_columns_in_the_middle_of_the_screen`): the
+    // bottom border's text starts one cell after the corner, and 「 ?/Tab 全部按鍵 | q/Esc 關閉 | 」 takes
+    // 1 + 27 + 3 = 31 cells, so 「i 開場動畫」 takes the 10 cells after that
+    let open = || {
+        let mut app = App::new(Lang::ZhTw, date(2026, 10, 17), Vec::new());
+        app.screen = Rect::new(0, 0, 70, 23);
+        app.mode = Mode::Help(Help::default());
+        app
+    };
+    let area = area(&open(), Rect::new(0, 0, 70, 23), false);
+    let (first, last, y) = (area.x + 32, area.x + 41, area.bottom() - 1);
+    let click = MouseEventKind::Down(MouseButton::Left);
+    for x in [first, last] {
+        let mut app = open();
+        mouse(&mut app, click, x, y);
+        assert!(matches!(app.mode, Mode::Splash { .. }), "x {x}");
+    }
+    // Just before it (the `|` between the hints) and just after it: the help page stays
+    for x in [first - 2, last + 1] {
+        let mut app = open();
+        mouse(&mut app, click, x, y);
+        assert!(matches!(app.mode, Mode::Help(_)), "x {x}");
+    }
+    // The key, on the short page and on the full one
+    let mut app = open();
+    press(&mut app, KeyCode::Char('i'));
+    assert!(matches!(app.mode, Mode::Splash { .. }));
+    let mut app = open();
+    app.mode = Mode::Help(Help {
+        full: true,
+        scroll: 0,
+    });
+    press(&mut app, KeyCode::Char('i'));
+    assert!(matches!(app.mode, Mode::Splash { .. }));
 }

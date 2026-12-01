@@ -47,12 +47,14 @@ impl App {
                 });
             }
             KeyCode::Char('?' | 'q') | KeyCode::Esc => self.mode = Mode::Normal,
+            // Replays the intro; the help page is closed when it ends
+            KeyCode::Char('i') => self.play_splash(),
             _ => {}
         }
     }
 
     /// Mouse while the help page is open: the wheel scrolls it (the calendar below does not move), a click
-    /// outside closes it. Inside, a press on a file path starts dragging over its text from the character
+    /// outside closes it, a click on the intro hint on the bottom border replays the intro. Inside, a press on a file path starts dragging over its text from the character
     /// under it (a press anywhere else in the box does nothing); moving with the button held marks the text
     /// up to the character under the mouse (`help_selection`; past the box's edge: the nearest row inside;
     /// on a row with no path it stays where it was); letting go copies it (the main loop does,
@@ -65,6 +67,12 @@ impl App {
         match mouse.kind {
             MouseEventKind::ScrollDown => self.scroll_help(1),
             MouseEventKind::ScrollUp => self.scroll_help(-1),
+            // The intro hint on the bottom border replays the intro, like `i`
+            MouseEventKind::Down(MouseButton::Left)
+                if ui::help_intro_at(self, help.full, column, row) =>
+            {
+                self.play_splash();
+            }
             MouseEventKind::Down(MouseButton::Left) => {
                 self.help_drag = ui::help_text_at(self, help, column, row, false)
                     .map(|anchor| TextDrag { anchor, head: None });
