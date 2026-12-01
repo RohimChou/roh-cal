@@ -46,6 +46,11 @@ hidden = true
 # calendar at its right end (default true)
 by_calendar = false
 
+# The day page (5): the day's items next to the notes
+[day_page]
+# How much of the width the day's items take, in percent, from 20 to 80 (default 50)
+list_percent = 35
+
 # Override some of the theme's roles (for role names see [roles] in themes/): a color, or a palette
 # name from that theme
 [colors]

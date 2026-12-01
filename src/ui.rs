@@ -449,9 +449,10 @@ struct Areas {
     /// Right side of layout 1: the agenda, on the same rows as the
     /// calendar box; its header shows the selected day on the right
     agenda: Rect,
-    /// Left half of the day page: the selected day's items (the day popup's list)
+    /// Left of the day page: the selected day's items (the day popup's list), `[day_page] list_percent` of
+    /// the width
     day_list: Rect,
-    /// Right half of the day page: the notes
+    /// Right of the day page: the notes, the rest of the width
     notes: Rect,
     /// Bottom row: the key hints
     hints: Rect,
@@ -482,8 +483,11 @@ fn areas(screen: Rect, app: &App) -> Areas {
         Constraint::Fill(1),
     ])
     .areas(main);
-    let [day_list, notes] =
-        Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(main);
+    let [day_list, notes] = Layout::horizontal([
+        Constraint::Length(list_width(main.width, app.settings.day_page.list_percent())),
+        Constraint::Fill(1),
+    ])
+    .areas(main);
     Areas {
         tabs,
         side,
@@ -494,6 +498,32 @@ fn areas(screen: Rect, app: &App) -> Areas {
         notes,
         hints,
     }
+}
+
+/// How many of `width` cells the day page's list takes at `percent` (rounded down)
+fn list_width(width: u16, percent: u16) -> u16 {
+    u16::try_from(u32::from(width) * u32::from(percent) / 100).unwrap_or(width)
+}
+
+/// Whether terminal cell (`column`, `row`) is on the line between the day page's list and its notes (the
+/// list's right border or the notes' left border, side by side: either one can be grabbed), which the mouse
+/// drags to change how wide each is
+pub fn on_day_split(app: &App, column: u16, row: u16) -> bool {
+    let areas = areas(app.screen, app);
+    let border = areas.notes.x;
+    app.view == View::Day
+        && areas.day_list.width > 0
+        && (areas.notes.top()..areas.notes.bottom()).contains(&row)
+        && (border.saturating_sub(1)..=border).contains(&column)
+}
+
+/// The list's share of the day page (percent) that puts its right border at terminal column `column`
+/// (dragging the line between the list and the notes)
+pub fn day_split_percent(app: &App, column: u16) -> u16 {
+    let main = areas(app.screen, app).main;
+    let width = u32::from(column.saturating_sub(main.x)) + 1;
+    let percent = (width * 100 + u32::from(main.width) / 2) / u32::from(main.width.max(1));
+    u16::try_from(percent).unwrap_or(u16::MAX)
 }
 
 /// Which view's tab in the tab bar terminal cell (`column`, `row`) is on; `None` = not on a tab

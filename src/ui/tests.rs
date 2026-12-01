@@ -6544,3 +6544,20 @@ fn the_day_pages_notes_wrap_and_show_where_typing_goes() {
     let mut terminal = draw_app(&mut app, 80, 10);
     assert!(!terminal.backend_mut().cursor_visible());
 }
+
+#[test]
+fn the_day_pages_list_takes_its_share_of_the_width() {
+    // 80 wide, `[day_page] list_percent = 25`: the list takes 20 cells (x 0-19, its date cut off at the
+    // 18 inside), the notes the other 60 (x 20-79); 33% of 80 = 26.4, rounded down to 26 cells
+    let mut app = App::new(Lang::En, date(2026, 10, 17), Vec::new());
+    app.view = View::Day;
+    app.focus = Focus::Day;
+    app.settings.day_page.list_percent = 25;
+    let top = |app: &mut App| text_rows(draw_app(app, 80, 6).backend().buffer())[1].clone();
+    let row = top(&mut app);
+    assert!(row.starts_with("╭ ‹ Sat Oct 17, 202╮╭ Notes ─"), "{row}");
+    assert_eq!(row.chars().position(|c| c == '╮'), Some(19));
+    app.settings.day_page.list_percent = 33;
+    let row = top(&mut app);
+    assert_eq!(row.chars().position(|c| c == '╮'), Some(25));
+}

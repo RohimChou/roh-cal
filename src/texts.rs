@@ -1346,6 +1346,8 @@ impl Texts {
             (Lang::ZhTw, Row::Hidden) => "日曆清單藏起來（s 也能切）",
             (Lang::En, Row::ByCalendar) => "Day popup: items under their calendar",
             (Lang::ZhTw, Row::ByCalendar) => "那天的事：照日曆分組",
+            (Lang::En, Row::ListPercent) => "Day page: % for the items, h -5, l +5",
+            (Lang::ZhTw, Row::ListPercent) => "當天頁左邊佔幾 %：h 窄、l 寬",
             (Lang::En, Row::Color(_)) => "Color: l next, e custom, r reset",
             (Lang::ZhTw, Row::Color(_)) => "顏色：l 換下一個，e 自訂，r 還原",
         }

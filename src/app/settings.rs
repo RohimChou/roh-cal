@@ -8,7 +8,7 @@
 //! closes it
 
 use super::{App, Focus, Mode, Notice, View};
-use crate::config::{self, CalendarListSettings, Settings};
+use crate::config::{self, CalendarListSettings, DayPageSettings, Settings};
 use crate::theme::{self, Theme};
 use crate::ui;
 use ratatui::{
@@ -78,6 +78,8 @@ pub enum Row {
     Hidden,
     /// `[day_popup] by_calendar`
     ByCalendar,
+    /// `[day_page] list_percent`: a number, not a switch
+    ListPercent,
     /// One role in `[colors]` (a name in `theme::ROLES`): overrides that color of the theme
     Color(&'static str),
 }
@@ -100,6 +102,7 @@ pub fn rows() -> Vec<Row> {
         Row::HideDone,
         Row::Hidden,
         Row::ByCalendar,
+        Row::ListPercent,
     ];
     rows.extend(theme::ROLES.map(Row::Color));
     rows
@@ -117,6 +120,7 @@ impl Row {
             Self::GridLines | Self::CenterCursor | Self::Overflow => Some("month"),
             Self::ListWidth | Self::HideDone | Self::Hidden => Some("calendar_list"),
             Self::ByCalendar => Some("day_popup"),
+            Self::ListPercent => Some("day_page"),
             Self::Color(_) => Some("colors"),
         }
     }
@@ -141,6 +145,7 @@ impl Row {
             Self::ListWidth => Some(&[Place::CalendarList]),
             Self::Hidden => Some(&[Place::SideRoom]),
             Self::ByCalendar => Some(&[Place::DayPopup]),
+            Self::ListPercent => Some(&[Place::View(View::Day)]),
             // Colors only the calendars draw: week numbers, and in layouts 1 and 2 the year line; the month
             // grid's own: its grid lines and multi-day bars
             Self::Color("week_number" | "week_number_dim") => Some(CALENDARS),
@@ -190,6 +195,7 @@ impl Row {
             Self::HideDone => "hide_done",
             Self::Hidden => "hidden",
             Self::ByCalendar => "by_calendar",
+            Self::ListPercent => "list_percent",
             Self::Color(role) => role,
         }
     }
@@ -198,7 +204,11 @@ impl Row {
     /// and resetting); `theme`, the first day of the week, the width and colors are not switches, so `None`
     fn switch(self, settings: &mut Settings) -> Option<&mut bool> {
         match self {
-            Self::Theme | Self::FirstDayOfWeek | Self::ListWidth | Self::Color(_) => None,
+            Self::Theme
+            | Self::FirstDayOfWeek
+            | Self::ListWidth
+            | Self::ListPercent
+            | Self::Color(_) => None,
             Self::CrossOutDone => Some(&mut settings.cross_out_done),
             Self::TabBar => Some(&mut settings.tab_bar),
             Self::WeeklyIntro => Some(&mut settings.weekly_intro),
@@ -247,6 +257,7 @@ impl Row {
                 .calendar_list
                 .width()
                 .map_or_else(|| "auto".to_string(), |width| width.to_string()),
+            Self::ListPercent => settings.day_page.list_percent().to_string(),
         }
     }
 
@@ -265,7 +276,8 @@ impl Row {
     /// (terminal's 16 colors if there is no palette). Both wrap around.
     /// The width gets 1 cell wider / narrower and fixed, stopping at `MIN_WIDTH` / `MAX_WIDTH` (no
     /// wrapping); auto counts as `AUTO_MAX_WIDTH` here (`App::change_setting` first fixes it at the width
-    /// on screen)
+    /// on screen). The day page's list takes 5% more / less, stopping at `MIN_LIST_PERCENT` /
+    /// `MAX_LIST_PERCENT`
     fn change(self, settings: &mut Settings, step: isize) {
         if let Some(switch) = self.switch(settings) {
             *switch = !*switch;
@@ -287,6 +299,16 @@ impl Row {
                             CalendarListSettings::MAX_WIDTH,
                         ),
                 );
+            }
+            Self::ListPercent => {
+                let page = &mut settings.day_page;
+                page.list_percent = page
+                    .list_percent()
+                    .saturating_add_signed(i16::try_from(step * 5).unwrap_or(0))
+                    .clamp(
+                        DayPageSettings::MIN_LIST_PERCENT,
+                        DayPageSettings::MAX_LIST_PERCENT,
+                    );
             }
             Self::Color(role) => {
                 let choices = theme::choices(&settings.theme);
@@ -326,7 +348,7 @@ impl Row {
     }
 
     /// Resets this row to its default (color = remove the override, back to the theme's color; the width =
-    /// auto)
+    /// auto; the day page's list = half)
     fn reset(self, settings: &mut Settings) {
         let mut defaults = Settings::default();
         if let Self::Color(role) = self {
@@ -335,6 +357,10 @@ impl Row {
         }
         if self == Self::ListWidth {
             settings.calendar_list.width = defaults.calendar_list.width;
+            return;
+        }
+        if self == Self::ListPercent {
+            settings.day_page.list_percent = defaults.day_page.list_percent;
             return;
         }
         if self == Self::FirstDayOfWeek {

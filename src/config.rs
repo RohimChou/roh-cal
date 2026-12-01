@@ -24,7 +24,8 @@ use toml_edit::{DocumentMut, Item, Table, TableLike};
 /// `cross_out_done`, `tab_bar` and `weekly_intro` = the top-level `theme = "..."`, `cross_out_done = ...`,
 /// `tab_bar = ...` and `weekly_intro = ...`,
 /// `calendar` = `[calendar]`, `month` = `[month]`,
-/// `calendar_list` = `[calendar_list]`, `day_popup` = `[day_popup]`, `colors` = `[colors]`
+/// `calendar_list` = `[calendar_list]`, `day_popup` = `[day_popup]`, `day_page` = `[day_page]`, `colors` =
+/// `[colors]`
 ///
 /// The names in the config file are the field names (e.g. `grid_lines = false` under `[month]`). serde's
 /// `default`: fields left out use the `Default` value; `deny_unknown_fields`: unknown names are
@@ -38,8 +39,8 @@ pub struct Settings {
     /// Done tasks' titles are struck through in every view (see `ui::title_span`); when off, only their
     /// gray color tells them apart (and their `✓` in the day popup and on the tasks page)
     pub cross_out_done: bool,
-    /// The tab bar on the top row (the views `1` `2` `3` `4` switch to, see `ui::tabs`); when off, the views take
-    /// that row too
+    /// The tab bar on the top row (the views `1` `2` `3` `4` `5` switch to, see `ui::tabs`); when off, the views
+    /// take that row too
     pub tab_bar: bool,
     /// The intro plays on the first start of each week (see `main::intro_due`); when off, only the very first
     /// time (and with `--sample`, and from the help page with `i`)
@@ -52,6 +53,8 @@ pub struct Settings {
     pub calendar_list: CalendarListSettings,
     /// `[day_popup]`: the popup with one day's items (layouts 1 and 2)
     pub day_popup: DayPopupSettings,
+    /// `[day_page]`: the day page (`5`), the day's items next to the notes
+    pub day_page: DayPageSettings,
     /// `[colors]`: overrides some of the theme's roles (role → color,
     /// e.g. `today = "#a6e3a1"`); roles left out follow the theme.
     /// The settings page writes only the ones that differ from the theme (resetting one removes its line)
@@ -86,6 +89,7 @@ impl Default for Settings {
             month: MonthSettings::default(),
             calendar_list: CalendarListSettings::default(),
             day_popup: DayPopupSettings::default(),
+            day_page: DayPageSettings::default(),
             colors: BTreeMap::new(),
         }
     }
@@ -221,6 +225,39 @@ pub struct DayPopupSettings {
 impl Default for DayPopupSettings {
     fn default() -> Self {
         Self { by_calendar: true }
+    }
+}
+
+/// The day page (the config file's `[day_page]`); defaults are in `Default`
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DayPageSettings {
+    /// How much of the day page's width the day's items take, in percent (the notes take the rest); only
+    /// `MIN_LIST_PERCENT` to `MAX_LIST_PERCENT` counts (see `list_percent()`)
+    pub list_percent: u16,
+}
+
+impl DayPageSettings {
+    /// The least the list takes: the notes get at most the other 80%
+    pub const MIN_LIST_PERCENT: u16 = 20;
+    /// The most the list takes: the notes keep at least 20%
+    pub const MAX_LIST_PERCENT: u16 = 80;
+    /// Half and half
+    pub const DEFAULT_LIST_PERCENT: u16 = 50;
+
+    /// The list's share kept between `MIN_LIST_PERCENT` and `MAX_LIST_PERCENT` (the config file may say
+    /// anything)
+    pub fn list_percent(self) -> u16 {
+        self.list_percent
+            .clamp(Self::MIN_LIST_PERCENT, Self::MAX_LIST_PERCENT)
+    }
+}
+
+impl Default for DayPageSettings {
+    fn default() -> Self {
+        Self {
+            list_percent: Self::DEFAULT_LIST_PERCENT,
+        }
     }
 }
 

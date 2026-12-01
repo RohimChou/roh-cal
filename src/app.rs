@@ -27,7 +27,7 @@ pub use write::Notice;
 
 use crate::{
     calendar, clipboard,
-    config::{self, CalendarListSettings, Settings},
+    config::{self, CalendarListSettings, DayPageSettings, Settings},
     tasks::{Heading, HeadingLine, Item, Kind, Warning},
     texts::Lang,
     theme::Theme,
@@ -104,6 +104,8 @@ enum ClickTarget {
     Item(usize),
     /// The side menu's right border
     SideBorder,
+    /// The line between the day page's list and its notes
+    DaySplit,
 }
 
 /// The side menu's right border is held down with the mouse (see `App::drag_side_border`)
@@ -435,6 +437,9 @@ pub struct App {
     pub help_drag: Option<TextDrag>,
     /// The side menu's right border being dragged with the mouse; `None` = not dragging
     side_drag: Option<SideDrag>,
+    /// The line between the day page's list and its notes being dragged with the mouse: the settings when it
+    /// was pressed (letting go saves what changed since); `None` = not dragging
+    split_drag: Option<Settings>,
     /// What the last click on a day or an item hit and when, to tell a double click
     last_click: Option<(ClickTarget, Instant)>,
     /// Calendar scroll: which row is at the top of the screen (`None` = on the next draw, put the selected
@@ -537,6 +542,7 @@ impl App {
             day_drag: None,
             help_drag: None,
             side_drag: None,
+            split_drag: None,
             last_click: None,
             calendar_top: None,
             agenda_window: None,
@@ -1470,6 +1476,22 @@ impl App {
                     self.save_switch(&drag.before);
                 }
             }
+            // The line between the day page's list and its notes: hold it down to drag it, double-click it
+            // for half and half
+            MouseEventKind::Down(MouseButton::Left)
+                if ui::side_overlay(self).is_none()
+                    && ui::on_day_split(self, mouse.column, mouse.row) =>
+            {
+                self.press_day_split(Instant::now());
+            }
+            MouseEventKind::Drag(MouseButton::Left) if self.split_drag.is_some() => {
+                self.drag_day_split(mouse.column);
+            }
+            MouseEventKind::Up(MouseButton::Left) if self.split_drag.is_some() => {
+                if let Some(before) = self.split_drag.take() {
+                    self.save_switch(&before);
+                }
+            }
             // Narrow, side menu over the left side: a click outside hides it (like Esc) and does nothing else
             MouseEventKind::Down(MouseButton::Left)
                 if ui::side_overlay(self)
@@ -1596,6 +1618,31 @@ impl App {
             column,
             width: ui::side_width(self),
         });
+    }
+
+    /// The line between the day page's list and its notes pressed at time `now`: starts dragging it; the
+    /// second click of a double click puts it back in the middle (`[day_page] list_percent` = 50) and saves
+    /// that
+    fn press_day_split(&mut self, now: Instant) {
+        if self.is_double_click(ClickTarget::DaySplit, now) {
+            let before = self.settings.clone();
+            self.settings.day_page.list_percent = DayPageSettings::DEFAULT_LIST_PERCENT;
+            self.save_switch(&before);
+            return;
+        }
+        self.split_drag = Some(self.settings.clone());
+    }
+
+    /// Dragging the line between the day page's list and its notes to terminal column `column`: the list's
+    /// right border follows the mouse (as near as a whole percent gets), the list keeping between
+    /// `MIN_LIST_PERCENT` and `MAX_LIST_PERCENT` of the width; letting go saves it to the config file
+    fn drag_day_split(&mut self, column: u16) {
+        // Dragged, so letting go and clicking it again is not a double click
+        self.last_click = None;
+        self.settings.day_page.list_percent = ui::day_split_percent(self, column).clamp(
+            DayPageSettings::MIN_LIST_PERCENT,
+            DayPageSettings::MAX_LIST_PERCENT,
+        );
     }
 
     /// Dragging the side menu's right border to terminal column `column`: the width follows the mouse

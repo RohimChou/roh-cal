@@ -1,5 +1,7 @@
 use super::*;
-use crate::config::{CalendarSettings, DayPopupSettings, FirstDayOfWeek, MonthSettings};
+use crate::config::{
+    CalendarSettings, DayPageSettings, DayPopupSettings, FirstDayOfWeek, MonthSettings,
+};
 use crate::test_utils::press;
 use crate::texts::Lang;
 use crate::theme::Theme;
@@ -70,9 +72,9 @@ fn closing_saves_only_what_changed_and_says_when_it_cannot() {
 #[test]
 fn color_rows_go_through_the_palette_and_keep_only_overrides() {
     let mut app = app_with_settings();
-    // Row 15 is text's color: l switches to the palette's next color
+    // Row 16 is text's color: l switches to the palette's next color
     // (subtext0), records it in [colors], and the screen changes right away
-    for _ in 0..14 {
+    for _ in 0..15 {
         press(&mut app, KeyCode::Char('j'));
     }
     press(&mut app, KeyCode::Char('l'));
@@ -316,8 +318,35 @@ fn every_switch_has_a_row() {
                 hidden: _,
             },
         day_popup: DayPopupSettings { by_calendar: _ },
+        day_page: DayPageSettings { list_percent: _ },
     } = Settings::default();
-    assert_eq!(rows().len(), 14 + theme::ROLES.len());
+    assert_eq!(rows().len(), 15 + theme::ROLES.len());
+}
+
+#[test]
+fn the_day_pages_list_steps_by_five_percent_and_stops_at_the_ends() {
+    // 50 by default: l = 55, h twice = 45; it stops at 20 and 80; r puts it back to 50
+    let mut settings = Settings::default();
+    let theme = Theme::catppuccin_mocha();
+    assert_eq!(Row::ListPercent.value(&settings, &theme), "50");
+    Row::ListPercent.change(&mut settings, 1);
+    assert_eq!(settings.day_page.list_percent, 55);
+    Row::ListPercent.change(&mut settings, -1);
+    Row::ListPercent.change(&mut settings, -1);
+    assert_eq!(settings.day_page.list_percent, 45);
+    for _ in 0..10 {
+        Row::ListPercent.change(&mut settings, -1);
+    }
+    assert_eq!(settings.day_page.list_percent, 20);
+    for _ in 0..20 {
+        Row::ListPercent.change(&mut settings, 1);
+    }
+    assert_eq!(settings.day_page.list_percent, 80);
+    Row::ListPercent.reset(&mut settings);
+    assert_eq!(settings.day_page.list_percent, 50);
+    // The config file may say anything: only 20 to 80 counts
+    settings.day_page.list_percent = 95;
+    assert_eq!(Row::ListPercent.value(&settings, &theme), "80");
 }
 
 #[test]
@@ -381,7 +410,7 @@ fn row_names_are_the_config_file_names() {
         let value = match row {
             Row::Theme => format!("\"{}\"", changed.theme),
             Row::Color(role) => format!("\"{}\"", changed.colors[role]),
-            Row::ListWidth => row.value(&changed, &Theme::catppuccin_mocha()),
+            Row::ListWidth | Row::ListPercent => row.value(&changed, &Theme::catppuccin_mocha()),
             Row::FirstDayOfWeek => {
                 format!("\"{}\"", row.value(&changed, &Theme::catppuccin_mocha()))
             }
@@ -483,7 +512,7 @@ fn comma_opens_it_and_hl_change_the_chosen_row() {
     }
     assert_eq!(app.settings_page().map(|page| page.row), Some(0));
     // At the end it also stops on the last row
-    for _ in 0..40 {
+    for _ in 0..45 {
         press(&mut app, KeyCode::Down);
     }
     assert_eq!(

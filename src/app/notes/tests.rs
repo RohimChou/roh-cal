@@ -237,9 +237,10 @@ fn clicking_the_notes_puts_the_cursor_there() {
     assert_eq!(app.notes.text_area.cursor(), DataCursor(0, 10));
     mouse(&mut app, click, 44, 6);
     assert_eq!(app.notes.text_area.cursor(), DataCursor(1, 2));
-    // On the border: the keyboard comes in, the cursor stays
+    // On the top border: the keyboard comes in, the cursor stays (the left border is the line between the
+    // list and the notes, which drags)
     app.focus = Focus::Day;
-    mouse(&mut app, click, 40, 3);
+    mouse(&mut app, click, 50, 1);
     assert_eq!(app.focus, Focus::Notes);
     assert_eq!(app.notes.text_area.cursor(), DataCursor(1, 2));
     // A click on the day's list takes the keyboard back there
@@ -269,4 +270,48 @@ fn the_wheel_scrolls_the_notes_while_they_have_the_keyboard() {
     draw(&mut app);
     assert_eq!(app.notes.text_area.scroll_offset(), (2, 0));
     assert_eq!(app.notes.text_area.cursor(), DataCursor(3, 0));
+}
+
+#[test]
+fn dragging_the_line_between_the_list_and_the_notes_changes_their_widths() {
+    use crate::test_utils::mouse;
+    use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+    let press = MouseEventKind::Down(MouseButton::Left);
+    let drag = MouseEventKind::Drag(MouseButton::Left);
+    let release = MouseEventKind::Up(MouseButton::Left);
+    // 80 wide, half and half: the list's right border at x 39, the notes' left border at x 40; either one
+    // can be grabbed
+    let dir = files::test_dir("notes-split");
+    let config = dir.join("config.toml");
+    let mut app = day_page_with_notes("");
+    app.config_path = Some(config.clone());
+    mouse(&mut app, press, 40, 4);
+    // Dragged to x 47: the list's right border goes there, 48 of 80 cells = 60%; the keyboard stays where
+    // it was, and nothing is saved until letting go
+    mouse(&mut app, drag, 47, 4);
+    assert_eq!(app.settings.day_page.list_percent, 60);
+    assert_eq!(app.focus, Focus::Day);
+    assert!(!config.exists());
+    mouse(&mut app, release, 47, 4);
+    assert_eq!(
+        fs::read_to_string(&config).expect("saved"),
+        "[day_page]\nlist_percent = 60\n"
+    );
+    // Too far either way: it stops at 20% / 80%
+    mouse(&mut app, press, 47, 4);
+    mouse(&mut app, drag, 2, 4);
+    assert_eq!(app.settings.day_page.list_percent, 20);
+    mouse(&mut app, drag, 79, 4);
+    assert_eq!(app.settings.day_page.list_percent, 80);
+    mouse(&mut app, release, 79, 4);
+    // A double click on the line: back to half and half, saved
+    mouse(&mut app, press, 63, 4);
+    mouse(&mut app, release, 63, 4);
+    mouse(&mut app, press, 63, 4);
+    mouse(&mut app, release, 63, 4);
+    assert_eq!(app.settings.day_page.list_percent, 50);
+    assert_eq!(
+        fs::read_to_string(&config).expect("saved"),
+        "[day_page]\nlist_percent = 50\n"
+    );
 }

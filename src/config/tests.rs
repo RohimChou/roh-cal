@@ -136,6 +136,7 @@ fn load_reads_the_sample_and_treats_a_missing_file_as_defaults() {
                 hidden: true,
             },
             day_popup: DayPopupSettings { by_calendar: false },
+            day_page: DayPageSettings { list_percent: 35 },
             colors: BTreeMap::from([("weekend".to_string(), "red".to_string())]),
         }
     );
