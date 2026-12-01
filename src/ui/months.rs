@@ -112,10 +112,17 @@ impl<'a> Months<'a> {
     /// Which row `month`'s agenda is scrolled to: the selected month follows `window`, other months start
     /// at 0; at most until the last row touches the bottom of the block
     fn offset(&self, month: Date) -> usize {
-        let max = self.layout_height(month) - MONTH_ROWS;
+        let max = self.max_offset(month);
         self.window
             .filter(|(window_month, _)| *window_month == month.first_of_month())
             .map_or(0, |(_, offset)| offset.min(max))
+    }
+
+    /// The furthest `month`'s agenda can scroll: its last item on the top row (blank rows below it); a
+    /// month whose items all fit does not scroll
+    fn max_offset(&self, month: Date) -> usize {
+        let count = self.month_items(month).len();
+        if count <= MONTH_ROWS { 0 } else { count - 1 }
     }
 
     /// The row number of the first row of `month`'s block
@@ -223,12 +230,13 @@ impl<'a> Months<'a> {
     /// Which row `month`'s agenda must scroll to so the `targets` items are visible: starting from
     /// `previous`, keep 1 extra row before and after if possible (to see what comes before and after);
     /// do not scroll if they are already visible, so the agenda does not jump around; if they do not
-    /// fit, favor the top one
+    /// fit, favor the top one. At most until the last item touches the bottom, unless `previous` is
+    /// already further (the calendar put a day near the end on top)
     pub fn window_for(&self, month: Date, previous: usize, targets: &[Entry]) -> usize {
         let month = month.first_of_month();
         let height = i64::try_from(MONTH_ROWS).unwrap_or(0);
-        let max = i64::try_from(self.layout_height(month)).unwrap_or(0) - height;
-        let previous = i64::try_from(previous).unwrap_or(0).min(max);
+        let previous = i64::try_from(previous.min(self.max_offset(month))).unwrap_or(0);
+        let max = (i64::try_from(self.layout_height(month)).unwrap_or(0) - height).max(previous);
         let rows: Vec<i64> = targets
             .iter()
             .filter_map(|&entry| self.layout_row(entry))
@@ -243,16 +251,19 @@ impl<'a> Months<'a> {
     }
 
     /// Which row the agenda of `day`'s month scrolls to when the calendar selects `day`: `day`'s first item
-    /// (a multi-day item that covers it counts) goes on the top row; a day with no items: the next day
-    /// that has some; near the end of the month it stops when the last item touches the bottom
+    /// (a multi-day item that covers it counts) goes on the top row, even near the end of the month (blank
+    /// rows below the last item); a day with no items: the next day that has some; no items on `day` or
+    /// after it: the month's last items, the last one touching the bottom. A month whose items all fit
+    /// does not scroll
     pub fn window_at(&self, day: Date) -> usize {
-        let month = day.first_of_month();
-        let items = self.month_items(month);
-        let row = items
+        let items = self.month_items(day.first_of_month());
+        if items.len() <= MONTH_ROWS {
+            return 0;
+        }
+        items
             .iter()
             .position(|entry| entry.is_on(day) || entry.date > day)
-            .unwrap_or(items.len());
-        row.min(self.layout_height(month) - MONTH_ROWS)
+            .unwrap_or(items.len() - MONTH_ROWS)
     }
 
     /// The top row after scrolling: keep the selected week at least `margin` rows from the top and
@@ -297,12 +308,14 @@ impl<'a> Months<'a> {
 /// Which rows of the block hold the scrollbar thumb: `layout` rows laid out, `height` rows visible,
 /// scrolled `offset` rows; no scrollbar when everything is visible
 ///
-/// Thumb length = `height` × the visible fraction (at least 1 row); scrolled to the end, the thumb
-/// just touches the bottom. E.g. 8 items in 5 rows, scrolled 3 rows → rows 2 to 4
+/// Thumb length = `height` × the visible fraction (at least 1 row); scrolled to the end (or past it,
+/// blank rows below the last item), the thumb just touches the bottom. E.g. 8 items in 5 rows, scrolled
+/// 3 rows → rows 2 to 4
 fn thumb_rows(layout: usize, height: usize, offset: usize) -> Option<std::ops::Range<usize>> {
     if layout <= height {
         return None;
     }
+    let offset = offset.min(layout - height);
     let length = (height * height / layout).max(1);
     let start = offset * (height - length) / (layout - height);
     Some(start..start + length)

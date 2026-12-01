@@ -537,12 +537,12 @@ fn side_menu_lists_the_calendars_when_wide() {
             "╭────────────────────────────────────╮╭────────────────────────────────────────╮╭──────────────────────────────────────────────╮",
             "│ 日曆                               ││2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                    2026/10/17（六） │",
             "│────────────────────────────────────││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
-            "│ ◌\u{a0}隱藏全部                         ││  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug                      │",
-            "│ ◌\u{a0}隱藏做完的                       ││       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly update           │",
-            "│────────────────────────────────────││       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/17 Dinner with friends                    ┃",
-            "│ ✓\u{a0}未分組                         2 ││       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 08:00 Coffee chat                      ┃",
-            "│ ✓\u{a0}Personal                       5 ││       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking                        ┃",
-            "│ ✓\u{a0}Work                           1 ││          │                             ││ 10/20 A really long title that just keeps goi┃",
+            "│ ◌\u{a0}隱藏全部                         ││  10月 40 │                  1   2   3  ││ 10/17 Dinner with friends                    │",
+            "│ ◌\u{a0}隱藏做完的                       ││       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 08:00 Coffee chat                      │",
+            "│────────────────────────────────────││       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/18 07:00 Go hiking                        ┃",
+            "│ ✓\u{a0}未分組                         2 ││       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/20 A really long title that just keeps goi┃",
+            "│ ✓\u{a0}Personal                       5 ││       44 │ 25  26  27  28  29  30  31  ││                                              ┃",
+            "│ ✓\u{a0}Work                           1 ││          │                             ││                                              ┃",
             "│   ✓\u{a0}Year-end odds and ends and p 2 ││──────────┼─────────────────────────────││──────────────────────────────────────────────│",
             "│                                    ││  11月 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3                     │",
             "│                                    ││       46 │  8   9  10  11  12  13  14  ││                                              │",
@@ -572,12 +572,12 @@ fn side_menu_lists_the_calendars_when_wide() {
             "╭────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項                                                          2026/10/17（六） │",
             "│──────────┼─────────────────────────────││────────────────────────────────────────────────────────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug                                                            │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly update                                                 │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/17 Dinner with friends                                                          ┃",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 08:00 Coffee chat                                                            ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking                                                              ┃",
-            "│          │                             ││ 10/20 A really long title that just keeps going and going and going                ┃",
+            "│  10月 40 │                  1   2   3  ││ 10/17 Dinner with friends                                                          │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 08:00 Coffee chat                                                            │",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/18 07:00 Go hiking                                                              ┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/20 A really long title that just keeps going and going and going                ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││                                                                                    ┃",
+            "│          │                             ││                                                                                    ┃",
             "│──────────┼─────────────────────────────││────────────────────────────────────────────────────────────────────────────────────│",
             "│  11月 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3                                                           │",
             "│       46 │  8   9  10  11  12  13  14  ││                                                                                    │",
@@ -896,12 +896,12 @@ fn agenda_lists_each_months_items_next_to_it() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly upda│",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/17 Dinner with friends       ┃",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           ┃",
-            "│          │                             ││ 10/20 A really long title that j┃",
+            "│  10月 40 │                  1   2   3  ││ 10/17 Dinner with friends       │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 08:00 Coffee chat         │",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/18 07:00 Go hiking           ┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/20 A really long title that j┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││                                 ┃",
+            "│          │                             ││                                 ┃",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  11月 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3        │",
             "│       46 │  8   9  10  11  12  13  14  ││                                 │",
@@ -932,12 +932,12 @@ fn the_calendar_without_dots() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/17（六） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
-            "│       41 │  4   5   6   7   8   9  10  ││ 10/16 17:30 Send the weekly upda│",
-            "│       42 │ 11  12  13  14  15  16 [17] ││ 10/17 Dinner with friends       ┃",
-            "│       43 │ 18  19  20  21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           ┃",
-            "│          │                             ││ 10/20 A really long title that j┃",
+            "│  10月 40 │                  1   2   3  ││ 10/17 Dinner with friends       │",
+            "│       41 │  4   5   6   7   8   9  10  ││ 10/17 08:00 Coffee chat         │",
+            "│       42 │ 11  12  13  14  15  16 [17] ││ 10/18 07:00 Go hiking           ┃",
+            "│       43 │ 18  19  20  21  22  23  24  ││ 10/20 A really long title that j┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││                                 ┃",
+            "│          │                             ││                                 ┃",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
             "│  11月 45 │  1   2   3   4   5   6   7  ││  11/3 09:30 Release v2.3        │",
             "│       46 │  8   9  10  11  12  13  14  ││                                 │",
@@ -958,8 +958,7 @@ fn the_calendar_without_dots() {
 #[test]
 fn the_agenda_stays_one_column_when_wide() {
     // Agenda 58 cells wide: still one column. October's 8 items need more than its 6 rows, so its agenda
-    // scrolls to put 10/17's items on top, but stops when the last item touches the bottom: it starts at
-    // the 3rd item
+    // scrolls to put 10/17's items on top (blank rows below its last item): it starts at the 5th item
     let mut app = agenda_app(Lang::En);
     assert_eq!(
         text_rows(draw_app(&mut app, 102, 15).backend().buffer()),
@@ -968,12 +967,12 @@ fn the_agenda_stays_one_column_when_wide() {
             "╭────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮",
             "│  2026 Wk │ Su  Mo  Tu  We  Th  Fr  Sa  ││ Agenda                                  Sat Oct 17, 2026 │",
             "│──────────┼─────────────────────────────││──────────────────────────────────────────────────────────│",
-            "│   Oct 40 │                  1   2   3  ││ 10/15 Fix the login bug                                  │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly update                       │",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/17 Dinner with friends                                ┃",
-            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/17 08:00 Coffee chat                                  ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking                                    ┃",
-            "│          │                             ││ 10/20 A really long title that just keeps going and going┃",
+            "│   Oct 40 │                  1   2   3  ││ 10/17 Dinner with friends                                │",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/17 08:00 Coffee chat                                  │",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂[17⠒]││ 10/18 07:00 Go hiking                                    ┃",
+            "│       43 │ 18⠂ 19  20⠂ 21  22  23  24  ││ 10/20 A really long title that just keeps going and going┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││                                                          ┃",
+            "│          │                             ││                                                          ┃",
             "│──────────┼─────────────────────────────││──────────────────────────────────────────────────────────│",
             "│   Nov 45 │  1   2   3⠂  4   5   6   7  ││  11/3 09:30 Release v2.3                                 │",
             "│       46 │  8   9  10  11  12  13  14  ││                                                          │",
@@ -991,28 +990,29 @@ fn clicking_an_item_selects_its_day() {
     monday_first(&mut app);
     app.screen = Rect::new(0, 0, 77, 24);
     draw_app(&mut app, 77, 24);
-    // October's agenda puts 10/17's items on top but stops when its last item touches the bottom: its
-    // first row is the 3rd item (10/15)
-    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 15)));
-    assert_eq!(date_at(&app, 75, 7), Some(date(2026, 10, 17)));
+    // October's agenda puts 10/17's items on top: its first row is the 5th item (10/17 Dinner with
+    // friends), the last one (10/20) at y 7
+    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 17)));
+    assert_eq!(date_at(&app, 75, 7), Some(date(2026, 10, 20)));
     assert_eq!(date_at(&app, 47, 11), Some(date(2026, 11, 3)));
-    // Agenda rows without an item, and the header; on the
+    // Agenda rows without an item (under October's last one, and in November), and the header; on the
     // left, the row without dates under October's 5 weeks
+    assert_eq!(date_at(&app, 47, 8), None);
     assert_eq!(date_at(&app, 47, 12), None);
     assert_eq!(date_at(&app, 47, 2), None);
     assert_eq!(date_at(&app, 20, 9), None);
     // Which agenda item was clicked (in `App::agenda()` order)
-    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(2)));
+    assert_eq!(click_at(&app, 47, 4), Some(Click::Item(4)));
     assert_eq!(click_at(&app, 20, 6), Some(Click::Day(date(2026, 10, 14))));
     // Wide, still one column (screen: see `the_agenda_stays_one_column_when_wide`, scrolled the same): a
-    // row is one item all the way across, the 3rd item (10/15) at y 4, the 8th (10/20) at y 9
+    // row is one item all the way across, the 5th item (10/17) at y 4, the 8th (10/20) at y 7
     let mut app = agenda_app(Lang::En);
     monday_first(&mut app);
     app.screen = Rect::new(0, 0, 102, 16);
     draw_app(&mut app, 102, 16);
-    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 15)));
-    assert_eq!(date_at(&app, 98, 4), Some(date(2026, 10, 15)));
-    assert_eq!(date_at(&app, 47, 9), Some(date(2026, 10, 20)));
+    assert_eq!(date_at(&app, 47, 4), Some(date(2026, 10, 17)));
+    assert_eq!(date_at(&app, 98, 4), Some(date(2026, 10, 17)));
+    assert_eq!(date_at(&app, 47, 7), Some(date(2026, 10, 20)));
 }
 
 #[test]
@@ -1067,6 +1067,7 @@ fn item_colors_follow_the_item() {
     // Screen: see `agenda_lists_each_months_items_next_to_it`;
     // the inside of the agenda box starts at x 43
     let mut app = agenda_app(Lang::ZhTw);
+    app.selected = date(2026, 10, 15);
     let terminal = draw_app(&mut app, 77, 24);
     let buffer = terminal.backend().buffer();
     let theme = Theme::default();
@@ -1083,8 +1084,7 @@ fn item_colors_follow_the_item() {
     // starts at x 59)
     assert_eq!(cell(44, 2), ("重", theme.text, false));
     assert_eq!(cell(59, 2), ("2", theme.text, false));
-    // October's agenda starts at its 3rd item (10/17's items go on top, but it stops when the last item
-    // touches the bottom)
+    // 10/15 selected: October's agenda starts at its 3rd item (10/15's goes on top)
     // 10/15's finished item: the whole line is gray (the date too), the title struck through
     assert_eq!(cell(44, 4), ("1", theme.muted, false));
     assert_eq!(cell(50, 4), ("F", theme.muted, true));
@@ -1272,8 +1272,7 @@ fn a_busy_month_scrolls_inside_while_choosing_items() {
 #[test]
 fn the_agenda_follows_the_calendar() {
     // Keyboard in the calendar, only 6 of October's items fit: select 10/20, and the agenda scrolls to put
-    // the 10/20 item on top, but stops when the last item touches the bottom (2 rows); the calendar does
-    // not move
+    // the 10/20 item (the last one) on top, blank rows below it; the calendar does not move
     let mut app = agenda_app(Lang::ZhTw);
     draw_app(&mut app, 77, 12);
     app.selected = date(2026, 10, 20);
@@ -1285,24 +1284,24 @@ fn the_agenda_follows_the_calendar() {
             "╭────────────────────────────────────────╮╭─────────────────────────────────╮",
             "│2026年 週 │ 日  一  二  三  四  五  六  ││ 重要事項       2026/10/20（二） │",
             "│──────────┼─────────────────────────────││─────────────────────────────────│",
-            "│  10月 40 │                  1   2   3  ││ 10/15 Fix the login bug         │",
-            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││ 10/16 17:30 Send the weekly upda│",
-            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││ 10/17 Dinner with friends       ┃",
-            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││ 10/17 08:00 Coffee chat         ┃",
-            "│       44 │ 25  26  27  28  29  30  31  ││ 10/18 07:00 Go hiking           ┃",
-            "│          │                             ││ 10/20 A really long title that j┃",
+            "│  10月 40 │                  1   2   3  ││ 10/20 A really long title that j│",
+            "│       41 │  4   5⠂  6   7   8   9  10⠂ ││                                 │",
+            "│       42 │ 11  12  13  14  15⠂ 16⠂ 17⠒ ││                                 ┃",
+            "│       43 │ 18⠂ 19 [20⠂]21  22  23  24  ││                                 ┃",
+            "│       44 │ 25  26  27  28  29  30  31  ││                                 ┃",
+            "│          │                             ││                                 ┃",
             "╰────────────────────────────────────────╯╰─────────────────────────────────╯",
             " hjkl[] 移動 | Tab 切換 | t 今天 | s 日曆 | ? 說明 | , 設定 | q 離開",
         ]
     );
-    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 2)));
+    assert_eq!(app.agenda_window, Some((date(2026, 10, 1), 7)));
     assert_eq!(app.calendar_top, Some(0));
     // That day's items get the highlight background (like
-    // its week on the calendar); other days' items do not
+    // its week on the calendar); the blank row under it does not
     let buffer = terminal.backend().buffer();
     let theme = Theme::default();
-    assert_eq!(buffer[(47, 9)].bg, theme.selection);
-    assert_eq!(buffer[(47, 8)].bg, Color::Reset);
+    assert_eq!(buffer[(47, 4)].bg, theme.selection);
+    assert_eq!(buffer[(47, 5)].bg, Color::Reset);
     // Select 10/7, which has no items: the next day with items (10/10, the 2nd item) goes on top
     app.selected = date(2026, 10, 7);
     draw_app(&mut app, 77, 12);

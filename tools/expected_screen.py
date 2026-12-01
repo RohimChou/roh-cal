@@ -553,16 +553,17 @@ def screen(lang, w, h, selected, first, skip, items, groups):
         # gets: always 6, the most weeks a month touches (fewer weeks: rows without dates at the bottom)
         height = 6
         layout = max(height, -(-len(month_items) // n))
-        # How many rows the selected month's agenda is scrolled; other months start from the top
-        offset = min(WINDOW, layout - height) if (y, m) == (selected.year, selected.month) else 0
+        # How many rows the selected month's agenda is scrolled (may be past the end: blank rows below the
+        # last item); other months start from the top
+        offset = WINDOW if (y, m) == (selected.year, selected.month) else 0
         # After scrolling, how many items below are still out of view: count every column
         end = offset + height
         hidden = sum(max(0, min(max(len(month_items) - c * layout, 0), layout) - end) for c in range(n))
         # Scrollbar: only when things do not fit; thumb length = height × visible share (at least 1);
-        # the thumb touches the bottom when scrolled to the end
+        # the thumb touches the bottom when scrolled to the end (or past it)
         if layout > height:
             length = max(1, height * height // layout)
-            bar_start = offset * (height - length) // (layout - height)
+            bar_start = min(offset, layout - height) * (height - length) // (layout - height)
             bar = range(bar_start, bar_start + length)
         else:
             bar = range(0)

@@ -139,11 +139,14 @@ fn busy_months_scroll_inside() {
     let october = date(2026, 10, 1);
     // To see the 15th item (laid out on row 14): the agenda scrolls to row 10, leaving 1 row below
     assert_eq!(months.window_for(october, 0, &[agenda[14]]), 10);
-    // Already visible: no scroll; nothing to show: unchanged; at most until the last item touches
-    // the bottom (20 - 6 = 14)
+    // Already visible: no scroll; nothing to show: unchanged; to see the last item from the top: until
+    // it touches the bottom (20 - 6 = 14); already past that (the calendar put a day near the end on
+    // top): stays, at most the last item on the top row (19)
     assert_eq!(months.window_for(october, 10, &[agenda[12]]), 10);
     assert_eq!(months.window_for(october, 10, &[]), 10);
-    assert_eq!(months.window_for(october, 50, &[]), 14);
+    assert_eq!(months.window_for(october, 0, &[agenda[19]]), 14);
+    assert_eq!(months.window_for(october, 17, &[]), 17);
+    assert_eq!(months.window_for(october, 50, &[]), 19);
     // Scrolled 8 rows: October's first row shows the 9th item in the agenda; other months are not affected
     months.window = Some((october, 8));
     let rows = months.rows(october, 7);
@@ -163,7 +166,7 @@ fn busy_months_scroll_inside() {
 
 #[test]
 fn the_selected_days_items_go_on_the_top_row() {
-    // October: one item a day on 10/1-10/20 except 10/10 (19 items, 6 rows, so at most 19 - 6 = 13)
+    // October: one item a day on 10/1-10/20 except 10/10 (19 items, 6 rows)
     let text = (1..=20)
         .filter(|&day| day != 10)
         .map(|day| format!("- [ ] {day} @2026-10-{day:02}\n"))
@@ -175,9 +178,13 @@ fn the_selected_days_items_go_on_the_top_row() {
     assert_eq!(months.window_at(date(2026, 10, 1)), 0);
     // 10/10 has no items: the next day's (10/11, after 9 items) goes on top
     assert_eq!(months.window_at(date(2026, 10, 10)), 9);
-    // Near the end: 10/18 (after 16 items) and 10/31 (no items after it) stop at 13
-    assert_eq!(months.window_at(date(2026, 10, 18)), 13);
+    // Near the end, still on top (blank rows below): 10/18 (after 16 items) → 16; 10/31 has no items on or
+    // after it: the last 6 items (19 - 6 = 13)
+    assert_eq!(months.window_at(date(2026, 10, 18)), 16);
     assert_eq!(months.window_at(date(2026, 10, 31)), 13);
+    // A month whose items all fit (2 items) does not scroll
+    let few = app_with("- [ ] x @2026-10-01\n- [ ] y @2026-10-09\n");
+    assert_eq!(Months::new(&few).window_at(date(2026, 10, 9)), 0);
     // A multi-day item covering the day counts as that day's: Trip (10/3-8) is listed on 10/3, second
     // after 10/1's a; selecting 10/6 puts Trip on top, not 10/6's b; 10/9 (Trip is over, nothing until
     // 10/20) puts 10/20's item on top
@@ -203,6 +210,8 @@ fn the_scrollbar_thumb_shows_how_much_and_where() {
     assert_eq!(thumb_rows(20, 8, 6), Some(2..5));
     // Many items: the thumb is at least 1 row
     assert_eq!(thumb_rows(100, 5, 95), Some(4..5));
+    // Scrolled past the end (blank rows below the last item): the thumb stays at the bottom
+    assert_eq!(thumb_rows(8, 5, 6), Some(2..5));
     // The laid-out rows carry the scrollbar too: October has 12 items in 6 rows, not scrolled
     // → thumb 6 × 6 / 12 = 3 rows at the top; November has no scrollbar
     let text = (1..=12)
